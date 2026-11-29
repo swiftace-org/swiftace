@@ -62,7 +62,6 @@ export type AssignmentSubmission = {
   fields: SubmissionField[]
   /** The feedback the enrollee sees, which is also what the comment box starts with. */
   comments: string | null
-  evaluationIssue: string | null
   evaluatedByAi: boolean
   submitter: {
     accountId: number

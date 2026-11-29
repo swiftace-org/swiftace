@@ -6,11 +6,7 @@ import { getSiteConfig } from "@/lib/utils.server"
 import { sendAssignmentEvaluationEmail } from "../../../$courseSlug_.manage/evaluate.$sectionSlug/-lib/utils.server"
 import { createOrUpdateSectionCompletion } from "../../../-lib/db.server"
 import { getAiEvaluationFailure, gradeNotebook } from "./ai-evaluation.server"
-import {
-  AI_EVALUATION_FAILED,
-  AI_EVALUATION_GRADED,
-  AI_EVALUATION_RUNNING_PREFIX,
-} from "./constants"
+import { AI_EVALUATION_RUNNING_PREFIX } from "./constants"
 import {
   claimAiEvaluation,
   finishAiEvaluation,
@@ -61,49 +57,40 @@ export async function processNextAiEvaluation() {
 
   const verdict =
     "error" in config
-      ? { status: "ERROR" as const, comments: config.error }
+      ? failedEvaluation(config.error)
       : await gradeNotebook(
           section,
           submission.answers as Record<string, string>,
           config.apiKey,
           config.model,
-        ).catch((error) => ({ status: "ERROR" as const, comments: getAiEvaluationFailure(error) }))
-  const graded = verdict.status !== "ERROR"
+        ).catch((error) => failedEvaluation(getAiEvaluationFailure(error)))
   const saved = await runInTransaction(async (tx) => {
-    const row = await finishAiEvaluation(
-      job.id,
-      claim,
-      {
-        assignmentStatus: graded ? verdict.status : "PENDING",
-        internalStatus: graded ? AI_EVALUATION_GRADED : AI_EVALUATION_FAILED,
-        internalComments: graded ? null : verdict.comments,
-        comments: graded ? verdict.comments : null,
-      },
-      tx,
-    )
+    const row = await finishAiEvaluation(job.id, claim, verdict, tx)
     if (row && verdict.status === "PASS") await createOrUpdateSectionCompletion(row, tx)
     return row
   })
-  if (!saved) return
+  if (!saved || !section.evaluationEmailAutomated || !job.siteUrl) return
 
   const {
     general: { supportEmail },
   } = await getSiteConfig()
-  if (graded && section.evaluationEmailAutomated && job.siteUrl) {
-    const sent = await sendAssignmentEvaluationEmail({
-      email: enrollee.email,
-      siteUrl: job.siteUrl,
-      supportEmail,
-      evaluatedByAi: true,
-      recipientName: enrollee.name,
-      status: verdict.status,
-      courseSlug: course.slug,
-      courseTitle: course.title,
-      sectionSlug: section.slug,
-      assignmentTitle: section.title,
-      submissionId: job.id,
-      comments: verdict.comments,
-    })
-    if (!sent.success) console.error("Could not email AI evaluation", { submissionId: job.id })
-  }
+  const sent = await sendAssignmentEvaluationEmail({
+    email: enrollee.email,
+    siteUrl: job.siteUrl,
+    supportEmail,
+    evaluatedByAi: true,
+    recipientName: enrollee.name,
+    status: verdict.status,
+    courseSlug: course.slug,
+    courseTitle: course.title,
+    sectionSlug: section.slug,
+    assignmentTitle: section.title,
+    submissionId: job.id,
+    comments: verdict.comments,
+  })
+  if (!sent.success) console.error("Could not email AI evaluation", { submissionId: job.id })
+}
+
+function failedEvaluation(reason: string) {
+  return { status: "FAIL" as const, comments: `AI grading could not complete. ${reason}` }
 }

@@ -45,13 +45,7 @@ function AssignmentSubmitTab() {
         isEnrolled={isEnrolled}
         isSignedIn={!!account}
       />
-      {submissions.length > 0 && (
-        <SubmissionHistory
-          submissions={submissions}
-          courseSlug={courseSlug}
-          sectionSlug={sectionSlug}
-        />
-      )}
+      {submissions.length > 0 && <SubmissionHistory submissions={submissions} />}
     </div>
   )
 }

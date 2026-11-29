@@ -163,9 +163,7 @@ Return PASS if the submitted evidence satisfies the assignment. Otherwise return
     }),
   })
   if (!response.ok) {
-    throw new EvaluationError(
-      `The evaluation service returned HTTP ${response.status}. Try grading again or contact support.`,
-    )
+    throw new EvaluationError(`The evaluation service returned HTTP ${response.status}.`)
   }
   try {
     const result = await response.json()
@@ -191,9 +189,7 @@ Return PASS if the submitted evidence satisfies the assignment. Otherwise return
   } catch {
     // Provider response text may contain notebook content or instructions.
   }
-  throw new EvaluationError(
-    "The evaluation service did not return a complete, valid grade. Try grading again.",
-  )
+  throw new EvaluationError("The evaluation service did not return a complete, valid grade.")
 }
 
 export function getSubmissionNotebookUrl(answers: Record<string, string>) {
@@ -208,7 +204,7 @@ export function getSubmissionNotebookUrl(answers: Record<string, string>) {
 export function getAiEvaluationFailure(error: unknown) {
   return error instanceof EvaluationError
     ? error.message
-    : "The evaluation service could not finish. Try grading again or contact support."
+    : "The evaluation service could not finish."
 }
 
 function withoutLinks(comments: string) {

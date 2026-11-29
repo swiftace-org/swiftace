@@ -10,7 +10,6 @@ import type {
 
 import {
   AI_EVALUATION_GRADED,
-  AI_EVALUATION_FAILED,
   AI_EVALUATION_QUEUED,
   AI_EVALUATION_RUNNING_PREFIX,
 } from "../-lib/constants"
@@ -72,17 +71,12 @@ async function toLearnerSubmission(
     isDraft: boolean
     comments: string | null
     internalStatus: string | null
-    internalComments: string | null
   },
   requirements: SubmissionRequirement[],
 ): Promise<LearnerSubmission> {
-  const aiEvaluation =
-    row.internalStatus === AI_EVALUATION_FAILED
-      ? "failed"
-      : row.internalStatus === AI_EVALUATION_QUEUED ||
-          row.internalStatus?.startsWith(AI_EVALUATION_RUNNING_PREFIX)
-        ? "processing"
-        : null
+  const aiEvaluationInProgress =
+    row.internalStatus === AI_EVALUATION_QUEUED ||
+    row.internalStatus?.startsWith(AI_EVALUATION_RUNNING_PREFIX) === true
   const plainComments = row.internalStatus === AI_EVALUATION_GRADED ? row.comments : null
   return {
     id: row.id,
@@ -92,8 +86,7 @@ async function toLearnerSubmission(
     commentsHtml:
       row.comments && !plainComments ? (await renderMarkdown(row.comments)).markup : null,
     plainComments,
-    aiEvaluation,
-    evaluationIssue: aiEvaluation === "failed" ? row.internalComments : null,
+    aiEvaluationInProgress,
   }
 }
 

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, like, lte, ne, notExists, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, like, lte, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import { DEFAULT_RESULTS_LIMIT } from "@/lib/db.server"
@@ -12,7 +12,7 @@ import {
 } from "@/lib/schema.server"
 
 import {
-  AI_EVALUATION_FAILED,
+  AI_EVALUATION_GRADED,
   AI_EVALUATION_QUEUED,
   AI_EVALUATION_RUNNING_PREFIX,
   SUBMISSION_COOLDOWN_MS,
@@ -71,7 +71,6 @@ export async function readEnrolleeAssignmentSubmissions(
     isDraft: boolean
     comments: string | null
     internalStatus: string | null
-    internalComments: string | null
   }[]
 > {
   return db
@@ -83,7 +82,6 @@ export async function readEnrolleeAssignmentSubmissions(
       isDraft: courseAssignmentSubmissions.isDraft,
       comments: attempts.comments,
       internalStatus: attempts.internalStatus,
-      internalComments: attempts.internalComments,
     })
     .from(courseAssignmentSubmissions)
     .where(
@@ -188,17 +186,17 @@ export async function readAiEvaluation(id: number) {
 export async function finishAiEvaluation(
   id: number,
   claim: string,
-  result: {
-    assignmentStatus: string
-    internalStatus: string
-    internalComments: string | null
-    comments: string | null
-  },
+  verdict: { status: "PASS" | "FAIL"; comments: string },
   tx: Queryable,
 ) {
   const [row] = await tx
     .update(attempts)
-    .set(result)
+    .set({
+      assignmentStatus: verdict.status,
+      internalStatus: AI_EVALUATION_GRADED,
+      internalComments: null,
+      comments: verdict.comments,
+    })
     .where(
       and(
         eq(attempts.id, id),
@@ -215,64 +213,13 @@ export async function finishAiEvaluation(
   return row
 }
 
-export async function requeueAiEvaluation(
-  id: number,
-  sectionId: number,
-  enrolleeId: number,
-  siteUrl: string,
-  tx: Queryable,
-) {
-  const newer = alias(attempts, "newer_submission")
-  const [row] = await tx
-    .update(attempts)
-    .set({
-      assignmentStatus: "PROCESSING",
-      internalStatus: AI_EVALUATION_QUEUED,
-      internalComments: siteUrl,
-    })
-    .where(
-      and(
-        eq(attempts.id, id),
-        eq(attempts.sectionId, sectionId),
-        eq(attempts.enrolleeId, enrolleeId),
-        eq(attempts.assignmentStatus, "PENDING"),
-        eq(attempts.internalStatus, AI_EVALUATION_FAILED),
-        eq(attempts.deleted, false),
-        eq(attempts.isDraft, false),
-        // Allow a retry of the latest final attempt only, with a short backoff after failures.
-        lte(attempts.updatedAt, sql`(now() at time zone 'utc') - interval '1 minute'`),
-        notExists(
-          tx
-            .select({ id: newer.id })
-            .from(newer)
-            .where(
-              and(
-                eq(newer.sectionId, sectionId),
-                eq(newer.enrolleeId, enrolleeId),
-                eq(newer.deleted, false),
-                eq(newer.isDraft, false),
-                sql`${newer.id} > ${id}`,
-              ),
-            ),
-        ),
-      ),
-    )
-    .returning({ id: attempts.id })
-  return row
-}
-
 export async function lockSubmissionAttempts(sectionId: number, enrolleeId: number, tx: Queryable) {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`assignment:${sectionId}:${enrolleeId}`}, 0))`,
   )
 }
 
-export async function readSubmissionCooldown(
-  sectionId: number,
-  enrolleeId: number,
-  tx: Queryable,
-  retryId?: number,
-) {
+export async function readSubmissionCooldown(sectionId: number, enrolleeId: number, tx: Queryable) {
   const [row] = await tx
     .select({
       pending: sql<boolean>`${attempts.assignmentStatus} is not distinct from 'PROCESSING'
@@ -290,8 +237,6 @@ export async function readSubmissionCooldown(
         eq(attempts.enrolleeId, enrolleeId),
         eq(attempts.deleted, false),
         eq(attempts.isDraft, false),
-        retryId === undefined ? undefined : ne(attempts.id, retryId),
-        sql`${attempts.internalStatus} is distinct from ${AI_EVALUATION_FAILED}`,
       ),
     )
     .orderBy(desc(attempts.createdAt), desc(attempts.id))

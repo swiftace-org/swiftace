@@ -99,7 +99,6 @@ export async function readAssignmentSubmissions(
         answers: courseAssignmentSubmissions.assignment,
         comments: courseAssignmentSubmissions.comments,
         internalStatus: courseAssignmentSubmissions.internalStatus,
-        internalComments: courseAssignmentSubmissions.internalComments,
         accountId: accounts.id,
         name: accounts.name,
         username: accounts.username,

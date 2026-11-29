@@ -1,14 +1,11 @@
 import { useRouter } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 
 import { Markdown } from "@/components/markdown"
-import { Button } from "@/components/ui/button"
-import { toast } from "@/components/ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { formatRelativeTime, toSubmitErrorMessage } from "@/lib/utils"
+import { formatRelativeTime } from "@/lib/utils"
 import type { LearnerSubmission } from "@/types/assignment"
 
-import { submitRetryAiEvaluation } from "../-functions/submit-retry-ai-evaluation"
 import { SubmissionDetails } from "../../../-components/submission-details"
 import { SubmissionStatusBadge } from "../../../-components/submission-status-badge"
 
@@ -22,45 +19,14 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en", {
  * resubmission after a fail still shows what the fail said. Cards rather than the legacy table:
  * an answer can be an essay, and feedback usually is.
  */
-export function SubmissionHistory({
-  submissions,
-  courseSlug,
-  sectionSlug,
-}: {
-  submissions: LearnerSubmission[]
-  courseSlug: string
-  sectionSlug: string
-}) {
+export function SubmissionHistory({ submissions }: { submissions: LearnerSubmission[] }) {
   const router = useRouter()
-  const [retrying, setRetrying] = useState(false)
-  const latest = submissions.find((submission) => submission.status !== "DRAFT")
-  const isProcessing = submissions.some((submission) => submission.aiEvaluation === "processing")
+  const isProcessing = submissions.some((submission) => submission.aiEvaluationInProgress)
   useEffect(() => {
     if (!isProcessing) return
     const timer = setInterval(() => void router.invalidate(), 5000)
     return () => clearInterval(timer)
   }, [router, isProcessing])
-
-  async function retry(submissionId: number) {
-    setRetrying(true)
-    try {
-      const result = await submitRetryAiEvaluation({
-        data: { courseSlug, sectionSlug, submissionId },
-      })
-      if ("error" in result) {
-        toast.add({ type: "error", description: result.error })
-        return
-      }
-      await router.invalidate()
-    } catch (error) {
-      toast.add({
-        type: "error",
-        description: toSubmitErrorMessage(error, "Could not retry grading."),
-      })
-    } finally {
-      setRetrying(false)
-    }
-  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -82,25 +48,6 @@ export function SubmissionHistory({
 
           <SubmissionDetails fields={submission.fields} />
 
-          {submission.aiEvaluation === "failed" && (
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">
-                {submission.evaluationIssue} This attempt does not count toward the submission
-                limit.
-              </p>
-              {submission.id === latest?.id && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={retrying}
-                  onClick={() => void retry(submission.id)}
-                >
-                  {retrying ? "Retrying..." : "Retry grading"}
-                </Button>
-              )}
-            </div>
-          )}
           {(submission.commentsHtml || submission.plainComments) && (
             <div className="flex flex-col gap-1 border-t pt-3">
               <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">

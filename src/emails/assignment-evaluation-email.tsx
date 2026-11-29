@@ -34,7 +34,11 @@ export default function AssignmentEvaluationEmail({
   return (
     <EmailLayout brand={brand} preview={`Your submission for ${assignmentTitle} has been graded`}>
       <Heading className="text-2xl text-center font-normal my-6">
-        {passed ? "Your submission passed" : "Your submission needs changes"}
+        {passed
+          ? "Your submission passed"
+          : evaluatedByAi
+            ? "Your submission did not pass"
+            : "Your submission needs changes"}
       </Heading>
       <Text className="text-sm my-6">Hi {recipientName},</Text>
       <Text className="text-sm my-6">
@@ -60,8 +64,8 @@ export default function AssignmentEvaluationEmail({
       ) : null}
       {passed ? null : (
         <Text className="text-sm my-6">
-          Review the feedback and assignment guidelines. You can submit a revised attempt 24 hours
-          after your last submission.
+          Review the feedback before submitting again. You can submit another attempt 24 hours after
+          your last submission.
         </Text>
       )}
       {evaluatedByAi && (
