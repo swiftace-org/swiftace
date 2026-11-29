@@ -24,7 +24,6 @@ export async function readAssignmentSectionBySlug(courseId: number, slug: string
       submissionRequirements: courseSections.submissionRequirements,
       description: courseSections.description,
       resources: courseSections.resources,
-      submissionIntervalHours: courseSections.submissionIntervalHours,
       evaluationType: courseSections.evaluationType,
       evaluationEmailAutomated: courseSections.evaluationEmailAutomated,
       allowDraft: courseSections.allowDraft,

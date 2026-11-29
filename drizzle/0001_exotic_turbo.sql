@@ -1,1 +1,0 @@
-ALTER TABLE "course_sections" ADD COLUMN "submission_interval_hours" integer DEFAULT 24 NOT NULL;

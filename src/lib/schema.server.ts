@@ -484,7 +484,6 @@ export const courseSections = pgTable(
     resources: text("resources"),
     alwaysOpen: boolean("always_open").default(false).notNull(),
     dueDate: timestamp("due_date"),
-    submissionIntervalHours: integer("submission_interval_hours").default(24).notNull(),
     evaluationType: text("evaluation_type"),
     evaluationScript: text("evaluation_script"),
     evaluationEmailAutomated: boolean("evaluation_email_automated").default(true).notNull(),

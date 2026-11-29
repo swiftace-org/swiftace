@@ -5,6 +5,7 @@ import { authMiddleware } from "@/lib/utils"
 import { captureEvent, getSiteConfig, readCourseForViewer } from "@/lib/utils.server"
 
 import { gradeNotebook } from "../-lib/ai-evaluation.server"
+import { SUBMISSION_COOLDOWN_MS } from "../-lib/constants"
 import {
   createAssignmentSubmission,
   lockSubmissionAttempts,
@@ -82,12 +83,11 @@ export const submitAssignmentSubmission = createServerFn({ method: "POST" })
     let submissionId: number
     try {
       const result = await runInTransaction(async (tx) => {
-        if (!isDraft && section.submissionIntervalHours > 0) {
+        if (!isDraft) {
           await lockSubmissionAttempts(section.id, account.id, tx)
           const last = await readLastFinalAttempt(section.id, account.id, tx)
           if (last) {
-            const remaining =
-              last.getTime() + section.submissionIntervalHours * 3_600_000 - Date.now()
+            const remaining = last.getTime() + SUBMISSION_COOLDOWN_MS - Date.now()
             if (remaining > 0)
               return { error: `You can submit again in ${Math.ceil(remaining / 60_000)} minutes.` }
           }

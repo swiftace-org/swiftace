@@ -6,11 +6,10 @@ export async function updateAssignmentMode(
   courseSlug: string,
   sectionSlug: string,
   mode: "AI" | "MANUAL",
-  submissionIntervalHours: number,
 ) {
   const [section] = await db
     .update(courseSections)
-    .set({ evaluationType: mode, submissionIntervalHours })
+    .set({ evaluationType: mode })
     .from(courses)
     .where(
       and(

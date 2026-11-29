@@ -15,7 +15,6 @@ export const loadAssignmentMode = createServerFn({ method: "GET" })
     if (!section) return null
     return {
       title: section.title,
-      intervalHours: section.submissionIntervalHours,
       mode: section.evaluationType === "AI" ? ("AI" as const) : ("MANUAL" as const),
     }
   })

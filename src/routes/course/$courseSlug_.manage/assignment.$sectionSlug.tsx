@@ -2,8 +2,7 @@ import { createFileRoute, notFound, useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import {
   Select,
   SelectTrigger,
@@ -30,9 +29,6 @@ export const Route = createFileRoute("/course/$courseSlug_/manage/assignment/$se
       <Skeleton className="h-7 w-72" />
       <Skeleton className="h-5 w-32" />
       <Skeleton className="h-9 w-32" />
-      <Skeleton className="h-5 w-48" />
-      <Skeleton className="h-9 w-32" />
-      <Skeleton className="h-5 w-56" />
       <Skeleton className="h-9 w-16" />
     </div>
   ),
@@ -43,7 +39,6 @@ function ManageAssignmentPage() {
   const params = Route.useParams()
   const assignment = Route.useLoaderData()
   const router = useRouter()
-  const [hours, setHours] = useState(String(assignment.intervalHours))
   const [mode, setMode] = useState(assignment.mode)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
@@ -53,7 +48,7 @@ function ManageAssignmentPage() {
     setError(undefined)
     try {
       const result = await submitAssignmentMode({
-        data: { ...params, mode, intervalHours: Number(hours) },
+        data: { ...params, mode },
       })
       if (result.error) {
         setError(result.error)
@@ -90,28 +85,11 @@ function ManageAssignmentPage() {
               </SelectContent>
             </Select>
           </Field>
-          <Field>
-            <FieldLabel htmlFor="interval">Hours between submissions</FieldLabel>
-            <Input
-              required
-              id="interval"
-              type="number"
-              min={0}
-              max={2147483647}
-              step={1}
-              value={hours}
-              className="max-w-32"
-              onChange={(event) => setHours(event.target.value)}
-            />
-            <FieldDescription>Enter 0 for unlimited submissions.</FieldDescription>
-          </Field>
           <FieldError>{error}</FieldError>
           <Button
             type="submit"
             className="self-start"
-            disabled={
-              saving || (mode === assignment.mode && Number(hours) === assignment.intervalHours)
-            }
+            disabled={saving || mode === assignment.mode}
           >
             {saving ? "Saving..." : "Save"}
           </Button>
