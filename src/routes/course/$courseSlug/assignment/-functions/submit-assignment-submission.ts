@@ -138,6 +138,7 @@ async function evaluateSubmission(
   answers: Record<string, string>,
 ) {
   const {
+    general: { supportEmail },
     integrations: { aiEvaluation, openai },
   } = await getSiteConfig()
   if (!aiEvaluation.enabled || !openai.enabled || !openai.apiKey) return
@@ -151,6 +152,7 @@ async function evaluateSubmission(
   if (!graded || !section.evaluationEmailAutomated) return
   const sent = await sendAssignmentEvaluationEmail({
     email: account.email,
+    supportEmail,
     recipientName: account.name,
     status: verdict.status,
     courseSlug: course.slug,
