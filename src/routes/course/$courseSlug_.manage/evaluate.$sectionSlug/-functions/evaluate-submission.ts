@@ -28,13 +28,11 @@ export const submitEvaluateSubmission = createServerFn({ method: "POST" })
       return { error: "Add a comment explaining what to fix before failing a submission." }
     }
 
-    const submission = await readAssignmentSubmissionById(data.submissionId)
-    if (!submission) {
-      return { error: "That submission no longer exists." }
-    }
-
+    let submission
     try {
-      await runInTransaction(async (tx) => {
+      submission = await runInTransaction(async (tx) => {
+        const submission = await readAssignmentSubmissionById(data.submissionId, tx)
+        if (!submission) return null
         await updateAssignmentSubmissionEvaluation(
           submission.id,
           {
@@ -57,12 +55,12 @@ export const submitEvaluateSubmission = createServerFn({ method: "POST" })
             },
             tx,
           )
-          return
+          return submission
         }
 
         // Withdrawing a pass only un-completes the section if the enrollee has no other
         // passing submission for it — resubmissions mean they often do.
-        if (submission.assignmentStatus !== "PASS") return
+        if (submission.assignmentStatus !== "PASS") return submission
         const stillPassed = await readHasOtherPassedSubmission(
           submission.sectionId,
           submission.enrolleeId,
@@ -72,11 +70,14 @@ export const submitEvaluateSubmission = createServerFn({ method: "POST" })
         if (!stillPassed) {
           await updateCourseSectionIncomplete(submission.sectionId, submission.enrolleeId, tx)
         }
+        return submission
       })
     } catch (error) {
       console.error("submitEvaluateSubmission: failed to save evaluation", error)
       return { error: "Couldn't save this evaluation. Please try again." }
     }
+
+    if (!submission) return { error: "That submission no longer exists." }
 
     // The verdict is already saved, so a failed send is logged rather than surfaced — the
     // admin shouldn't be told the evaluation didn't go through when it did.

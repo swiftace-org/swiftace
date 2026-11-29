@@ -44,6 +44,8 @@ export type AssignmentSubmissionPage = {
   assignment: {
     title: string
     /** Whether the form offers "Save as draft" — `course_sections.allow_draft`. */
+    intervalHours: number
+    aiEvaluation: boolean
     allowDraft: boolean
     /** `evaluation_guide_internal`, pre-rendered; shown under the form as in the legacy app. */
     evaluationGuideHtml: string | null

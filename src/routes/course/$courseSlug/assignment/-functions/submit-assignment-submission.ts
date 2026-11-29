@@ -1,10 +1,20 @@
 import { createServerFn } from "@tanstack/react-start"
 
+import { runInTransaction } from "@/lib/schema.server"
 import { authMiddleware } from "@/lib/utils"
-import { captureEvent, readCourseForViewer } from "@/lib/utils.server"
+import { captureEvent, getSiteConfig, readCourseForViewer } from "@/lib/utils.server"
 
-import { createAssignmentSubmission, readAssignmentSectionBySlug } from "../-lib/db.server"
+import { gradeNotebook } from "../-lib/ai-evaluation.server"
+import {
+  createAssignmentSubmission,
+  lockSubmissionAttempts,
+  readLastFinalAttempt,
+  saveAiVerdict,
+  readAssignmentSectionBySlug,
+} from "../-lib/db.server"
 import { validateSubmissionAnswers } from "../-lib/utils"
+import { sendAssignmentEvaluationEmail } from "../../../$courseSlug_.manage/evaluate.$sectionSlug/-lib/utils.server"
+import { createOrUpdateSectionCompletion } from "../../../-lib/db.server"
 import { canOpenSection, toSubmissionRequirements } from "../../../-lib/utils"
 
 type SubmitResult =
@@ -67,18 +77,38 @@ export const submitAssignmentSubmission = createServerFn({ method: "POST" })
 
     // `allow_draft` is read from the section rather than trusted from the form, so a draft
     // can't be parked outside the evaluation queue on an assignment that doesn't offer them.
-    const isDraft = data.isDraft && !!section.allowDraft
+    const isDraft = data.isDraft === true && !!section.allowDraft
 
+    let submissionId: number
     try {
-      await createAssignmentSubmission({
-        courseId: viewer.course.id,
-        sectionId: section.id,
-        enrolleeId: account.id,
-        assignment: answers,
-        isDraft,
+      const result = await runInTransaction(async (tx) => {
+        if (!isDraft && section.submissionIntervalHours > 0) {
+          await lockSubmissionAttempts(section.id, account.id, tx)
+          const last = await readLastFinalAttempt(section.id, account.id, tx)
+          if (last) {
+            const remaining =
+              last.getTime() + section.submissionIntervalHours * 3_600_000 - Date.now()
+            if (remaining > 0)
+              return { error: `You can submit again in ${Math.ceil(remaining / 60_000)} minutes.` }
+          }
+        }
+        return createAssignmentSubmission(
+          {
+            courseId: viewer.course.id,
+            sectionId: section.id,
+            enrolleeId: account.id,
+            assignment: answers,
+            isDraft,
+          },
+          tx,
+        )
       })
-    } catch (error) {
-      console.error("submitAssignmentSubmission: failed to record the submission", error)
+      if ("error" in result) return result
+      submissionId = result.id
+    } catch {
+      console.error("submitAssignmentSubmission: failed to record the submission", {
+        sectionId: section.id,
+      })
       return { error: "Couldn't record your submission. Please try again." }
     }
 
@@ -89,5 +119,46 @@ export const submitAssignmentSubmission = createServerFn({ method: "POST" })
         sectionSlug: data.sectionSlug,
       })
     }
+    if (!isDraft && section.evaluationType === "AI") {
+      try {
+        await evaluateSubmission(section, viewer.course, account, submissionId, answers)
+      } catch {
+        // The attempt is already durable and available for instructor review.
+        console.error("AI evaluation could not finish", { submissionId })
+      }
+    }
     return { submitted: true, isDraft }
   })
+
+async function evaluateSubmission(
+  section: NonNullable<Awaited<ReturnType<typeof readAssignmentSectionBySlug>>>,
+  course: { slug: string; title: string },
+  account: { email: string; name: string },
+  submissionId: number,
+  answers: Record<string, string>,
+) {
+  const {
+    integrations: { aiEvaluation, openai },
+  } = await getSiteConfig()
+  if (!aiEvaluation.enabled || !openai.enabled || !openai.apiKey) return
+  const verdict = await gradeNotebook(section, answers, openai.apiKey, aiEvaluation.model)
+  if (!verdict) return
+  const graded = await runInTransaction(async (tx) => {
+    const row = await saveAiVerdict(submissionId, verdict, tx)
+    if (row && verdict.status === "PASS") await createOrUpdateSectionCompletion(row, tx)
+    return !!row
+  })
+  if (!graded || !section.evaluationEmailAutomated) return
+  const sent = await sendAssignmentEvaluationEmail({
+    email: account.email,
+    recipientName: account.name,
+    status: verdict.status,
+    courseSlug: course.slug,
+    courseTitle: course.title,
+    sectionSlug: section.slug,
+    assignmentTitle: section.title,
+    submissionId,
+    comments: verdict.comments,
+  })
+  if (!sent.success) console.error("Could not email AI evaluation", { submissionId })
+}

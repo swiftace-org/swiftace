@@ -125,8 +125,8 @@ export async function readAssignmentSubmissions(
  * everything the result email is addressed and worded from — one query rather than three
  * follow-ups, since the mutation always needs all of it.
  */
-export async function readAssignmentSubmissionById(submissionId: number) {
-  const [submission] = await db
+export async function readAssignmentSubmissionById(submissionId: number, tx: Queryable) {
+  const [submission] = await tx
     .select({
       id: courseAssignmentSubmissions.id,
       courseId: courseAssignmentSubmissions.courseId,
@@ -154,6 +154,7 @@ export async function readAssignmentSubmissionById(submissionId: number) {
       ),
     )
     .limit(1)
+    .for("update", { of: courseAssignmentSubmissions })
 
   return submission ?? null
 }

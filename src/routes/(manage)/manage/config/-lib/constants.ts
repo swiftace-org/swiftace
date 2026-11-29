@@ -162,6 +162,12 @@ export const INTEGRATION_DETAILS: { [I in Integration]: IntegrationDetail<I> } =
       host: { label: "Host", url: true, placeholder: "https://us.i.posthog.com" },
     },
   },
+  aiEvaluation: {
+    title: "AI evaluation",
+    describe: () =>
+      "Grade public Colab notebooks for assignments set to AI. Uses the enabled OpenAI integration and its saved API key.",
+    fields: { model: { label: "Evaluation model" } },
+  },
   openai: {
     title: "OpenAI",
     describe: (origin) =>
@@ -182,6 +188,7 @@ export const INTEGRATION_ORDER: Integration[] = [
   "billing",
   "posthog",
   "openai",
+  "aiEvaluation",
   "notebookPreview",
 ]
 

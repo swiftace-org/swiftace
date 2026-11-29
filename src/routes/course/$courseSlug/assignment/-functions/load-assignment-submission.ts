@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
 
-import { readCourseForViewer } from "@/lib/utils.server"
+import { getSiteConfig, readCourseForViewer } from "@/lib/utils.server"
 import type {
   AssignmentStatus,
   AssignmentSubmissionPage,
@@ -40,9 +40,13 @@ export const loadAssignmentSubmission = createServerFn({ method: "GET" })
     const rows =
       account && isEnrolled ? await readEnrolleeAssignmentSubmissions(section.id, account.id) : []
 
+    const integrations =
+      section.evaluationType === "AI" ? (await getSiteConfig()).integrations : null
     return {
       assignment: {
         title: section.title,
+        intervalHours: section.submissionIntervalHours,
+        aiEvaluation: !!(integrations?.aiEvaluation.enabled && integrations.openai.enabled),
         // A section that doesn't allow drafts must not offer the button, because the form
         // sends `isDraft` and the mutation trusts this same column rather than the client.
         allowDraft: !!section.allowDraft,

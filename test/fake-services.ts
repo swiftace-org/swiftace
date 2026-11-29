@@ -179,6 +179,15 @@ function decodeAwsChunked(raw: Uint8Array): Uint8Array<ArrayBuffer> {
 }
 
 function response(body: Record<string, unknown>, status = "completed") {
+  const format = (body.text as { format?: { name?: string } } | undefined)?.format
+  const reply =
+    format?.name === "assignment_evaluation"
+      ? JSON.stringify({
+          status: "PASS",
+          comments:
+            "Your guide explains how to open a public GitHub notebook in Colab and save a copy. The badge example gives readers a direct way to try it.",
+        })
+      : FAKE_TUTOR_REPLY
   return {
     id: "resp_fake",
     object: "response",
@@ -193,11 +202,11 @@ function response(body: Record<string, unknown>, status = "completed") {
               type: "message",
               role: "assistant",
               status: "completed",
-              content: [{ type: "output_text", text: FAKE_TUTOR_REPLY, annotations: [] }],
+              content: [{ type: "output_text", text: reply, annotations: [] }],
             },
           ]
         : [],
-    output_text: status === "completed" ? FAKE_TUTOR_REPLY : "",
+    output_text: status === "completed" ? reply : "",
     usage:
       status === "completed"
         ? {

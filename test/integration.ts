@@ -83,7 +83,7 @@ try {
     if (i > 300) throw new Error("The server didn't start")
     await Bun.sleep(100)
   }
-  page = await browser.newPage()
+  page = await (await browser.newContext()).newPage()
   // Holds back the client's scripts, so each page's server HTML shows well before React hydrates
   // it, as on a slow machine. CI sets it, so every step has to wait for its controls to hydrate.
   const scriptDelay = Number(process.env.TEST_SCRIPT_DELAY_MS ?? 0)
@@ -181,6 +181,45 @@ try {
      select now(), now(), c.id, a.id, false from courses c, accounts a where c.name = $1 and a.email = $2`,
     [COURSE, EMAIL],
   )
+
+  // Two tabs can both have an enabled Submit button before either attempt reaches the server.
+  const assignmentUrl = `${base}/course/${COURSE}/assignment/notebook-review/submit`
+  const concurrentPage = await page.context().newPage()
+  try {
+    const tabs = [page, concurrentPage]
+    await Promise.all(
+      tabs.map(async (tab) => {
+        await tab.goto(assignmentUrl)
+        await (
+          await hydrated(tab.getByLabel("Notebook link", { exact: false }))
+        ).fill("https://example.com/work")
+      }),
+    )
+    await Promise.all(
+      tabs.map((tab) => tab.getByRole("button", { name: "Submit", exact: true }).click()),
+    )
+    await Promise.all(
+      tabs.map((tab) =>
+        tab
+          .getByText(/You can submit again in|Your submissions/)
+          .first()
+          .waitFor(),
+      ),
+    )
+    const attempts = await db.query(
+      "select id from course_assignment_submissions where is_draft = false",
+    )
+    check(attempts.rowCount === 1, "concurrent final submissions respect the default cooldown")
+    const waiting = (await page.getByText(/You can submit again in/).isVisible())
+      ? page
+      : concurrentPage
+    await waiting.getByRole("button", { name: "Save as draft" }).click()
+    await waiting.getByText("Draft", { exact: true }).waitFor()
+    const drafts = await db.query("select id from course_assignment_submissions where is_draft")
+    check(drafts.rowCount === 1, "drafts can still be saved during the cooldown")
+  } finally {
+    await concurrentPage.close()
+  }
 
   // A certificate: pdf-lib draws on the template, PDFium renders the preview, Jimp encodes it.
   await page.goto(`${base}/course/${COURSE}/manage/participants`)
@@ -328,12 +367,22 @@ async function seed(client: pg.Client) {
     `insert into courses (created_at, updated_at, owner_id, name, title, short_description, published, visibility,
        certificate_template, offers_certificate, is_paid, deleted, sections)
      values (now(), now(), $1, $2, 'Integration Course', 'A course for the integration test', true, 'PUBLIC',
-       $3, true, false, false, '[]') returning id`,
+       $3, true, false, false, '["first-lesson","notebook-review"]') returning id`,
     [ownerId, COURSE, `${fakes.url}/certificate-template.pdf`],
   )
   await client.query(
     `insert into course_sections (created_at, updated_at, course_id, slug, title, section_type, deleted, visibility)
      values (now(), now(), $1, 'first-lesson', 'First Lesson', 'LESSON', false, 'PUBLIC')`,
     [course.rows[0]!.id],
+  )
+  await client.query(
+    `insert into course_sections (course_id,slug,title,section_type,visibility,allow_draft,submission_requirements)
+     values ($1,'notebook-review','Notebook Review','ASSIGNMENT','VISIBLE',true,$2)`,
+    [
+      course.rows[0]!.id,
+      JSON.stringify([
+        { id: "notebook", title: "Notebook link", required: true, validation: "URL" },
+      ]),
+    ],
   )
 }

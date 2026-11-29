@@ -25,7 +25,7 @@ export const Route = createFileRoute("/(manage)/manage/config/")({
 })
 
 function ManageConfigPage() {
-  const { general, branding, home, pricing, legal, integrations, savedSecrets } =
+  const { general, branding, home, pricing, legal, integrations, evaluationModels, savedSecrets } =
     Route.useLoaderData()
   const { tab = DEFAULT_MANAGE_CONFIG_TAB } = Route.useSearch()
   const navigate = Route.useNavigate()
@@ -72,7 +72,11 @@ function ManageConfigPage() {
           <LegalSettingsForm settings={legal} />
         </TabsContent>
         <TabsContent value="integrations" className="pt-4">
-          <IntegrationSettingsForm settings={integrations} savedSecrets={savedSecrets} />
+          <IntegrationSettingsForm
+            evaluationModels={evaluationModels}
+            settings={integrations}
+            savedSecrets={savedSecrets}
+          />
         </TabsContent>
         <TabsContent value="notebookPreview" className="pt-4">
           <IntegrationSettingsForm

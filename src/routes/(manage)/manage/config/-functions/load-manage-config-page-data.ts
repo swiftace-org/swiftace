@@ -11,6 +11,14 @@ export const loadManageConfigPageData = createServerFn({ method: "GET" })
   .handler(async (): Promise<ManageConfigPageData> => {
     // Read fresh, so the form never starts from a copy that's about to be overwritten.
     clearSiteConfigCache()
-    const { general, branding, home, pricing, legal, integrations } = await getSiteConfig()
-    return { general, branding, home, pricing, legal, ...toAdminIntegrationSettings(integrations) }
+    const { general, branding, home, pricing, legal, integrations, aiTutor } = await getSiteConfig()
+    return {
+      general,
+      branding,
+      home,
+      pricing,
+      legal,
+      evaluationModels: aiTutor.models.map((model) => model.id),
+      ...toAdminIntegrationSettings(integrations),
+    }
   })
