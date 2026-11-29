@@ -2,24 +2,21 @@ import { createServerFn } from "@tanstack/react-start"
 
 import { runInTransaction } from "@/lib/schema.server"
 import { authMiddleware } from "@/lib/utils"
-import { captureEvent, getSiteConfig, readCourseForViewer } from "@/lib/utils.server"
+import { captureEvent, getSiteUrl, readCourseForViewer } from "@/lib/utils.server"
 
-import { gradeNotebook } from "../-lib/ai-evaluation.server"
-import { SUBMISSION_COOLDOWN_MS } from "../-lib/constants"
+import { validateAiEvaluation } from "../-lib/ai-evaluation-queue.server"
+import { getSubmissionNotebookUrl } from "../-lib/ai-evaluation.server"
 import {
   createAssignmentSubmission,
   lockSubmissionAttempts,
-  readLastFinalAttempt,
-  saveAiVerdict,
+  readSubmissionCooldown,
   readAssignmentSectionBySlug,
 } from "../-lib/db.server"
-import { validateSubmissionAnswers } from "../-lib/utils"
-import { sendAssignmentEvaluationEmail } from "../../../$courseSlug_.manage/evaluate.$sectionSlug/-lib/utils.server"
-import { createOrUpdateSectionCompletion } from "../../../-lib/db.server"
+import { formatCooldownError, validateSubmissionAnswers } from "../-lib/utils"
 import { canOpenSection, toSubmissionRequirements } from "../../../-lib/utils"
 
 type SubmitResult =
-  | { submitted: true; isDraft: boolean }
+  | { submitted: true; isDraft: boolean; queued: boolean }
   | {
       error: string
       /** A message per requirement id, so the form can mark the offending inputs. */
@@ -80,17 +77,22 @@ export const submitAssignmentSubmission = createServerFn({ method: "POST" })
     // can't be parked outside the evaluation queue on an assignment that doesn't offer them.
     const isDraft = data.isDraft === true && !!section.allowDraft
 
-    let submissionId: number
+    const queued = !isDraft && section.evaluationType === "AI"
+    if (queued) {
+      const configuration = await validateAiEvaluation(section)
+      if ("error" in configuration) return configuration
+      if (!getSubmissionNotebookUrl(answers))
+        return { error: "Submit exactly one public Google Colab notebook link." }
+    }
+
     try {
       const result = await runInTransaction(async (tx) => {
         if (!isDraft) {
           await lockSubmissionAttempts(section.id, account.id, tx)
-          const last = await readLastFinalAttempt(section.id, account.id, tx)
-          if (last) {
-            const remaining = last.getTime() + SUBMISSION_COOLDOWN_MS - Date.now()
-            if (remaining > 0)
-              return { error: `You can submit again in ${Math.ceil(remaining / 60_000)} minutes.` }
-          }
+          const error = formatCooldownError(
+            await readSubmissionCooldown(section.id, account.id, tx),
+          )
+          if (error) return { error }
         }
         return createAssignmentSubmission(
           {
@@ -99,12 +101,12 @@ export const submitAssignmentSubmission = createServerFn({ method: "POST" })
             enrolleeId: account.id,
             assignment: answers,
             isDraft,
+            evaluationSiteUrl: queued ? getSiteUrl() : undefined,
           },
           tx,
         )
       })
       if ("error" in result) return result
-      submissionId = result.id
     } catch {
       console.error("submitAssignmentSubmission: failed to record the submission", {
         sectionId: section.id,
@@ -119,48 +121,5 @@ export const submitAssignmentSubmission = createServerFn({ method: "POST" })
         sectionSlug: data.sectionSlug,
       })
     }
-    if (!isDraft && section.evaluationType === "AI") {
-      try {
-        await evaluateSubmission(section, viewer.course, account, submissionId, answers)
-      } catch {
-        // The attempt is already durable and available for instructor review.
-        console.error("AI evaluation could not finish", { submissionId })
-      }
-    }
-    return { submitted: true, isDraft }
+    return { submitted: true, isDraft, queued }
   })
-
-async function evaluateSubmission(
-  section: NonNullable<Awaited<ReturnType<typeof readAssignmentSectionBySlug>>>,
-  course: { slug: string; title: string },
-  account: { email: string; name: string },
-  submissionId: number,
-  answers: Record<string, string>,
-) {
-  const {
-    general: { supportEmail },
-    integrations: { aiEvaluation, openai },
-  } = await getSiteConfig()
-  if (!aiEvaluation.enabled || !openai.enabled || !openai.apiKey) return
-  const verdict = await gradeNotebook(section, answers, openai.apiKey, aiEvaluation.model)
-  if (!verdict) return
-  const graded = await runInTransaction(async (tx) => {
-    const row = await saveAiVerdict(submissionId, verdict, tx)
-    if (row && verdict.status === "PASS") await createOrUpdateSectionCompletion(row, tx)
-    return !!row
-  })
-  if (!graded || !section.evaluationEmailAutomated) return
-  const sent = await sendAssignmentEvaluationEmail({
-    email: account.email,
-    supportEmail,
-    recipientName: account.name,
-    status: verdict.status,
-    courseSlug: course.slug,
-    courseTitle: course.title,
-    sectionSlug: section.slug,
-    assignmentTitle: section.title,
-    submissionId,
-    comments: verdict.comments,
-  })
-  if (!sent.success) console.error("Could not email AI evaluation", { submissionId })
-}

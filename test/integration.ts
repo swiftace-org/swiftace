@@ -221,6 +221,42 @@ try {
     await concurrentPage.close()
   }
 
+  // An expired claim can be recovered after a restart without consuming a learner's attempt.
+  await db.query(
+    `update course_assignment_submissions set created_at = (now() at time zone 'utc') - interval '25 hours'`,
+  )
+  const stalled = await db.query(
+    `insert into course_assignment_submissions
+         (course_id, section_id, enrollee_id, assignment, assignment_status, internal_status, internal_comments, updated_at)
+     select s.course_id, s.id, a.id, '{}'::json, 'PROCESSING', 'AI_RUNNING:expired', $2,
+            (now() at time zone 'utc') - interval '6 minutes'
+     from course_sections s, accounts a
+     where s.slug = 'notebook-review' and a.email = $1 returning id`,
+    [EMAIL, base],
+  )
+  await page.goto(assignmentUrl)
+  await page.getByText(/This assignment no longer uses AI grading/).waitFor()
+  const recovered = await db.query(
+    "select assignment_status, internal_status from course_assignment_submissions where id = $1",
+    [stalled.rows[0].id],
+  )
+  check(
+    recovered.rows[0].assignment_status === "PENDING" &&
+      recovered.rows[0].internal_status === "AI_FAILED",
+    "an expired AI grading claim recovers to pending with a saved reason",
+  )
+
+  await (
+    await hydrated(page.getByLabel("Notebook link", { exact: false }))
+  ).fill("https://example.com/corrected")
+  await page.getByRole("button", { name: "Submit", exact: true }).click()
+  await page.getByText("Submission received.", { exact: true }).waitFor()
+  check(
+    (await db.query("select id from course_assignment_submissions where is_draft = false"))
+      .rowCount === 3,
+    "a grading failure does not block a corrected submission",
+  )
+
   // A certificate: pdf-lib draws on the template, PDFium renders the preview, Jimp encodes it.
   await page.goto(`${base}/course/${COURSE}/manage/participants`)
   await (await hydrated(page.getByRole("button", { name: "Generate certificate" }).first())).click()

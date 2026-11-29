@@ -58,8 +58,8 @@ export default function AssignmentEvaluationEmail({
       ) : null}
       {passed ? null : (
         <Text className="text-sm my-6">
-          Fix the issues above and submit again — only your latest submission is graded. Re-read the
-          submission guidelines on the assignment page before you resubmit.
+          Review the feedback and assignment guidelines. You can submit a revised attempt 24 hours
+          after your last submission.
         </Text>
       )}
       <Section className="my-6 text-center">

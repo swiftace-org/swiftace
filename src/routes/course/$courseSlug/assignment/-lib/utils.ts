@@ -30,3 +30,17 @@ export function validateSubmissionAnswers(
 
   return errors
 }
+
+export function formatCooldownError(window: { pending: boolean; minutes: number } | undefined) {
+  if (window?.pending) return "Your previous submission is still being evaluated."
+  if (!window || window.minutes <= 0) return null
+  const hours = Math.floor(window.minutes / 60)
+  const minutes = window.minutes % 60
+  const duration = [
+    hours > 0 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "",
+    minutes > 0 ? `${minutes} ${minutes === 1 ? "minute" : "minutes"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" and ")
+  return `You can submit again in ${duration}.`
+}

@@ -98,6 +98,8 @@ export async function readAssignmentSubmissions(
         submittedAt: effective.submittedAt,
         answers: courseAssignmentSubmissions.assignment,
         comments: courseAssignmentSubmissions.comments,
+        internalStatus: courseAssignmentSubmissions.internalStatus,
+        internalComments: courseAssignmentSubmissions.internalComments,
         accountId: accounts.id,
         name: accounts.name,
         username: accounts.username,
@@ -235,6 +237,8 @@ export async function updateAssignmentSubmissionEvaluation(
       assignmentStatus: fields.assignmentStatus,
       evaluatorId: fields.evaluatorId,
       comments: fields.comments,
+      internalStatus: sql`case when left(${courseAssignmentSubmissions.internalStatus}, 3) = 'AI_'
+        then null else ${courseAssignmentSubmissions.internalStatus} end`,
       internalComments: fields.comments,
     })
     .where(eq(courseAssignmentSubmissions.id, submissionId))

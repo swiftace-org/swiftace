@@ -62,7 +62,11 @@ const config = defineConfig({
     devtools(),
     // The server is compiled into one binary (scripts/build.ts), so `public/` and the client
     // assets are inlined into it rather than read from `.output/public`.
-    nitro({ preset: "bun", serveStatic: "inline" }),
+    nitro({
+      preset: "bun",
+      serveStatic: "inline",
+      plugins: ["./src/routes/course/$courseSlug/assignment/-lib/ai-evaluation-plugin.server.ts"],
+    }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),

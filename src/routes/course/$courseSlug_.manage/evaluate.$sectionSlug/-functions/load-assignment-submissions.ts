@@ -14,6 +14,11 @@ import {
   readAssignmentSubmissions,
   readAssignmentSubmissionsCount,
 } from "../-lib/db.server"
+import {
+  AI_EVALUATION_FAILED,
+  AI_EVALUATION_GRADED,
+  AI_EVALUATION_REVIEW,
+} from "../../../$courseSlug/assignment/-lib/constants"
 import { toSubmissionRequirements } from "../../../-lib/utils"
 import { toRenderedSubmissionFields } from "../../../-lib/utils.server"
 
@@ -73,6 +78,12 @@ export const loadAssignmentSubmissions = createServerFn({ method: "GET" })
           status: row.status,
           submittedAt: row.submittedAt,
           comments: row.comments,
+          evaluatedByAi: row.internalStatus === AI_EVALUATION_GRADED,
+          evaluationIssue:
+            row.internalStatus === AI_EVALUATION_FAILED ||
+            row.internalStatus === AI_EVALUATION_REVIEW
+              ? row.internalComments
+              : null,
           fields: await toRenderedSubmissionFields(row.answers, requirements),
           submitter: {
             accountId: row.accountId,

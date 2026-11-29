@@ -36,6 +36,9 @@ export type LearnerSubmission = {
   fields: SubmissionField[]
   /** The evaluator's feedback, pre-rendered — it is written as markdown. */
   commentsHtml: string | null
+  plainComments: string | null
+  aiEvaluation: "processing" | "failed" | "review" | null
+  evaluationIssue: string | null
 }
 
 /** Everything the assignment's Submit tab renders, for whoever is looking at it. */

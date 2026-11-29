@@ -1,9 +1,11 @@
 import AssignmentEvaluationEmail from "@/emails/assignment-evaluation-email"
+import AssignmentReviewEmail from "@/emails/assignment-review-email"
 import { getSiteUrl, readEmailBrand, sendSesEmail } from "@/lib/utils.server"
 
 export async function sendAssignmentEvaluationEmail({
   email,
   supportEmail,
+  siteUrl = getSiteUrl(),
   recipientName,
   status,
   courseSlug,
@@ -15,6 +17,7 @@ export async function sendAssignmentEvaluationEmail({
 }: {
   email: string
   supportEmail?: string
+  siteUrl?: string
   recipientName: string
   status: "PASS" | "FAIL"
   courseSlug: string
@@ -24,7 +27,6 @@ export async function sendAssignmentEvaluationEmail({
   submissionId: number
   comments: string | null
 }): Promise<{ success: true } | { success: false; error: unknown }> {
-  const siteUrl = getSiteUrl()
   const courseUrl = `${siteUrl}/course/${courseSlug}`
 
   return sendSesEmail({
@@ -32,7 +34,7 @@ export async function sendAssignmentEvaluationEmail({
     cc: supportEmail && supportEmail.toLowerCase() !== email.toLowerCase() ? [supportEmail] : [],
     subject: `Evaluation result for ${assignmentTitle} — ${courseTitle}`,
     reactBody: AssignmentEvaluationEmail({
-      brand: await readEmailBrand(),
+      brand: await readEmailBrand(siteUrl),
       recipientName,
       status,
       assignmentTitle,
@@ -41,6 +43,34 @@ export async function sendAssignmentEvaluationEmail({
       courseUrl,
       submissionId,
       comments,
+    }),
+  })
+}
+
+export async function sendAssignmentReviewEmail({
+  email,
+  siteUrl,
+  courseSlug,
+  sectionSlug,
+  assignmentTitle,
+  submissionId,
+}: {
+  email: string
+  siteUrl: string
+  courseSlug: string
+  sectionSlug: string
+  assignmentTitle: string
+  submissionId: number
+}) {
+  const url = `${siteUrl}/course/${courseSlug}/manage/evaluate/${sectionSlug}`
+  return sendSesEmail({
+    to: email,
+    subject: `Instructor review needed for ${assignmentTitle}`,
+    reactBody: AssignmentReviewEmail({
+      brand: await readEmailBrand(siteUrl),
+      assignmentTitle,
+      submissionId,
+      reviewUrl: url,
     }),
   })
 }
