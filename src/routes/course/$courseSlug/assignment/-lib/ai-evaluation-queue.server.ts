@@ -7,18 +7,10 @@ import { sendAssignmentEvaluationEmail } from "../../../$courseSlug_.manage/eval
 import { createOrUpdateSectionCompletion } from "../../../-lib/db.server"
 import { getAiEvaluationFailure, gradeNotebook } from "./ai-evaluation.server"
 import { AI_EVALUATION_RUNNING_PREFIX } from "./constants"
-import {
-  claimAiEvaluation,
-  finishAiEvaluation,
-  readAiEvaluation,
-  type readAssignmentSectionBySlug,
-} from "./db.server"
+import { claimAiEvaluation, finishAiEvaluation, readAiEvaluation } from "./db.server"
 
 export async function validateAiEvaluation(
-  section: Pick<
-    NonNullable<Awaited<ReturnType<typeof readAssignmentSectionBySlug>>>,
-    "description" | "resources" | "evaluationGuideInternal"
-  >,
+  section: Parameters<typeof gradeNotebook>[0],
 ): Promise<{ error: string } | { apiKey: string; model: string }> {
   const {
     integrations: { aiEvaluation, openai },

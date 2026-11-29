@@ -94,7 +94,7 @@ export const submitAssignmentSubmission = createServerFn({ method: "POST" })
           )
           if (error) return { error }
         }
-        return createAssignmentSubmission(
+        await createAssignmentSubmission(
           {
             courseId: viewer.course.id,
             sectionId: section.id,
@@ -106,7 +106,7 @@ export const submitAssignmentSubmission = createServerFn({ method: "POST" })
           tx,
         )
       })
-      if ("error" in result) return result
+      if (result) return result
     } catch {
       console.error("submitAssignmentSubmission: failed to record the submission", {
         sectionId: section.id,

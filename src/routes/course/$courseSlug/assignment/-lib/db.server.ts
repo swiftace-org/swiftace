@@ -29,7 +29,6 @@ export async function readAssignmentSectionBySlug(courseId: number, slug: string
   const [section] = await db
     .select({
       id: courseSections.id,
-      slug: courseSections.slug,
       title: courseSections.title,
       visibility: courseSections.visibility,
       alwaysOpen: courseSections.alwaysOpen,
@@ -37,7 +36,6 @@ export async function readAssignmentSectionBySlug(courseId: number, slug: string
       description: courseSections.description,
       resources: courseSections.resources,
       evaluationType: courseSections.evaluationType,
-      evaluationEmailAutomated: courseSections.evaluationEmailAutomated,
       allowDraft: courseSections.allowDraft,
       evaluationGuideInternal: courseSections.evaluationGuideInternal,
     })
@@ -59,20 +57,7 @@ export async function readAssignmentSectionBySlug(courseId: number, slug: string
  * One enrollee's own submissions, newest first. Unlike the evaluation pages this doesn't reduce to
  * an effective submission: the point of a history is that every attempt is listed.
  */
-export async function readEnrolleeAssignmentSubmissions(
-  sectionId: number,
-  enrolleeId: number,
-): Promise<
-  {
-    id: number
-    createdAt: Date
-    answers: unknown
-    assignmentStatus: string | null
-    isDraft: boolean
-    comments: string | null
-    internalStatus: string | null
-  }[]
-> {
+export async function readEnrolleeAssignmentSubmissions(sectionId: number, enrolleeId: number) {
   return db
     .select({
       id: courseAssignmentSubmissions.id,
@@ -95,11 +80,7 @@ export async function readEnrolleeAssignmentSubmissions(
     .limit(DEFAULT_RESULTS_LIMIT)
 }
 
-/**
- * Records an attempt. Every attempt is its own row, since the evaluation pages reduce them to one
- * effective submission themselves. `assignment_status` is left NULL rather than PENDING, matching
- * the legacy app — `EFFECTIVE_STATUS` reads the two as the same thing.
- */
+/** The AI job and the attempt are saved in the same row so they survive a restart together. */
 export async function createAssignmentSubmission(
   values: {
     courseId: number
@@ -110,19 +91,14 @@ export async function createAssignmentSubmission(
     evaluationSiteUrl?: string
   },
   tx: Queryable = db,
-): Promise<{ id: number }> {
+) {
   const { evaluationSiteUrl, ...attempt } = values
-  const [submission] = await tx
-    .insert(attempts)
-    .values({
-      ...attempt,
-      assignmentStatus: evaluationSiteUrl ? "PROCESSING" : null,
-      internalStatus: evaluationSiteUrl ? AI_EVALUATION_QUEUED : null,
-      internalComments: evaluationSiteUrl ?? null,
-    })
-    .returning({ id: courseAssignmentSubmissions.id })
-
-  return submission
+  await tx.insert(attempts).values({
+    ...attempt,
+    assignmentStatus: evaluationSiteUrl ? "PROCESSING" : null,
+    internalStatus: evaluationSiteUrl ? AI_EVALUATION_QUEUED : null,
+    internalComments: evaluationSiteUrl ?? null,
+  })
 }
 
 export async function claimAiEvaluation(claim: string) {

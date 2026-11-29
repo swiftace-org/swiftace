@@ -61,17 +61,9 @@ export const loadAssignmentSubmission = createServerFn({ method: "GET" })
     }
   })
 
-/** Feedback is written as markdown by the evaluator, so it is rendered rather than printed. */
+/** Render instructor feedback as Markdown and preserve AI feedback as plain text. */
 async function toLearnerSubmission(
-  row: {
-    id: number
-    createdAt: Date
-    answers: unknown
-    assignmentStatus: string | null
-    isDraft: boolean
-    comments: string | null
-    internalStatus: string | null
-  },
+  row: Awaited<ReturnType<typeof readEnrolleeAssignmentSubmissions>>[number],
   requirements: SubmissionRequirement[],
 ): Promise<LearnerSubmission> {
   const aiEvaluationInProgress =
