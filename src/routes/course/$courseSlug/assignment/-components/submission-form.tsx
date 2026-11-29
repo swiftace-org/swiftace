@@ -23,8 +23,6 @@ export function SubmissionForm({
   courseSlug,
   sectionSlug,
   requirements,
-  intervalHours,
-  aiEvaluation,
   allowDraft,
   evaluationGuideHtml,
   isEnrolled,
@@ -33,8 +31,6 @@ export function SubmissionForm({
   courseSlug: string
   sectionSlug: string
   requirements: SubmissionRequirement[]
-  intervalHours: number
-  aiEvaluation: boolean
   allowDraft: boolean
   evaluationGuideHtml: string | null
   isEnrolled: boolean
@@ -145,11 +141,7 @@ export function SubmissionForm({
         </div>
         <FieldError>{error}</FieldError>
         <p className="text-sm text-muted-foreground">
-          {intervalHours > 0 &&
-            `You can submit once every ${intervalHours} ${intervalHours === 1 ? "hour" : "hours"}. `}
-          {aiEvaluation
-            ? "Submit a public Google Colab link. Your answers and notebook are sent to OpenAI for evaluation. If an instructor needs to review your work, your submission will show as pending."
-            : "An instructor will review your submission."}
+          You can submit multiple times. Only your last submission will be evaluated.
         </p>
       </div>
 

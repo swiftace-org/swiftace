@@ -40,8 +40,6 @@ function AssignmentSubmitTab() {
         courseSlug={courseSlug}
         sectionSlug={sectionSlug}
         requirements={requirements}
-        intervalHours={assignment.intervalHours}
-        aiEvaluation={assignment.aiEvaluation}
         allowDraft={assignment.allowDraft}
         evaluationGuideHtml={assignment.evaluationGuideHtml}
         isEnrolled={isEnrolled}

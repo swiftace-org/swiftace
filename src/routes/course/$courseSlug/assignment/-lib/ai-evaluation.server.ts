@@ -155,5 +155,5 @@ Return PASS if the work satisfies the assignment, FAIL for substantive omissions
     comments.length > 8000
   )
     return null
-  return { status: status as "PASS" | "FAIL", comments: `**AI evaluation**\n\n${comments.trim()}` }
+  return { status: status as "PASS" | "FAIL", comments: comments.trim() }
 }

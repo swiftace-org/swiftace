@@ -71,7 +71,7 @@ describe("AI assignment evaluation", () => {
     if (status === "PASS" || status === "FAIL")
       expect(verdict).toEqual({
         status,
-        comments: "**AI evaluation**\n\nCheck the revenue calculation.",
+        comments: "Check the revenue calculation.",
       })
     else expect(verdict).toBeNull()
   })

@@ -1,20 +1,16 @@
 import { createFileRoute, notFound, useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 
-import { BlueLink } from "@/components/blue-link"
 import { Button } from "@/components/ui/button"
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/toast"
 import { toSubmitErrorMessage } from "@/lib/utils"
@@ -33,8 +29,10 @@ export const Route = createFileRoute("/course/$courseSlug_/manage/assignment/$se
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <Skeleton className="h-7 w-72" />
       <Skeleton className="h-5 w-32" />
-      <Skeleton className="h-12 w-64" />
-      <Skeleton className="h-12 w-80" />
+      <Skeleton className="h-9 w-32" />
+      <Skeleton className="h-5 w-48" />
+      <Skeleton className="h-9 w-32" />
+      <Skeleton className="h-5 w-56" />
       <Skeleton className="h-9 w-16" />
     </div>
   ),
@@ -74,43 +72,24 @@ function ManageAssignmentPage() {
       <h1 className="text-xl font-semibold">{assignment.title}</h1>
       <form onSubmit={save}>
         <FieldGroup className="gap-5">
-          <FieldSet>
-            <FieldLegend>Evaluation mode</FieldLegend>
-            <RadioGroup
+          <Field>
+            <FieldLabel htmlFor="evaluation-mode">Evaluation mode</FieldLabel>
+            <Select
+              items={{ MANUAL: "Manual", AI: "AI" }}
               value={mode}
               onValueChange={(value) => {
-                if (value === "AI" || value === "MANUAL") setMode(value)
+                if (value) setMode(value)
               }}
-              aria-label="Evaluation mode"
             >
-              <Field orientation="horizontal">
-                <RadioGroupItem id="manual" value="MANUAL" />
-                <FieldContent>
-                  <FieldLabel htmlFor="manual">Manual</FieldLabel>
-                  <FieldDescription>An instructor reviews each submission.</FieldDescription>
-                </FieldContent>
-              </Field>
-              <Field orientation="horizontal">
-                <RadioGroupItem id="ai" value="AI" />
-                <FieldContent>
-                  <FieldLabel htmlFor="ai">AI</FieldLabel>
-                  <FieldDescription>
-                    Review public Colab notebooks against the assignment and return a grade with
-                    feedback. Submissions that need an instructor stay pending.
-                  </FieldDescription>
-                </FieldContent>
-              </Field>
-            </RadioGroup>
-          </FieldSet>
-          {mode === "AI" && !assignment.available && (
-            <FieldDescription>
-              Enable OpenAI and AI evaluation in{" "}
-              <BlueLink colored to="/manage/config" search={{ tab: "integrations" }}>
-                site integrations
-              </BlueLink>{" "}
-              to grade new submissions.
-            </FieldDescription>
-          )}
+              <SelectTrigger id="evaluation-mode" className="w-32">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="MANUAL">Manual</SelectItem>
+                <SelectItem value="AI">AI</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
           <Field>
             <FieldLabel htmlFor="interval">Hours between submissions</FieldLabel>
             <Input
@@ -124,10 +103,7 @@ function ManageAssignmentPage() {
               className="max-w-32"
               onChange={(event) => setHours(event.target.value)}
             />
-            <FieldDescription>
-              Each learner can submit once per interval. Enter 0 for unlimited submissions. Drafts
-              are always exempt.
-            </FieldDescription>
+            <FieldDescription>Enter 0 for unlimited submissions.</FieldDescription>
           </Field>
           <FieldError>{error}</FieldError>
           <Button
