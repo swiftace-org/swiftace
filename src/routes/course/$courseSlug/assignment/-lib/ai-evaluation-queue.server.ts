@@ -3,16 +3,12 @@ import { randomUUID } from "node:crypto"
 import { runInTransaction } from "@/lib/schema.server"
 import { getSiteConfig } from "@/lib/utils.server"
 
-import {
-  sendAssignmentEvaluationEmail,
-  sendAssignmentReviewEmail,
-} from "../../../$courseSlug_.manage/evaluate.$sectionSlug/-lib/utils.server"
+import { sendAssignmentEvaluationEmail } from "../../../$courseSlug_.manage/evaluate.$sectionSlug/-lib/utils.server"
 import { createOrUpdateSectionCompletion } from "../../../-lib/db.server"
 import { getAiEvaluationFailure, gradeNotebook } from "./ai-evaluation.server"
 import {
   AI_EVALUATION_FAILED,
   AI_EVALUATION_GRADED,
-  AI_EVALUATION_REVIEW,
   AI_EVALUATION_RUNNING_PREFIX,
 } from "./constants"
 import {
@@ -60,8 +56,7 @@ export async function processNextAiEvaluation() {
     section.evaluationType === "AI"
       ? await validateAiEvaluation(section)
       : {
-          error:
-            "This assignment no longer uses AI grading. Contact support for instructor review.",
+          error: "This assignment no longer uses AI grading. Contact support for help.",
         }
 
   const verdict =
@@ -73,18 +68,14 @@ export async function processNextAiEvaluation() {
           config.apiKey,
           config.model,
         ).catch((error) => ({ status: "ERROR" as const, comments: getAiEvaluationFailure(error) }))
-  const graded = verdict.status === "PASS" || verdict.status === "FAIL"
+  const graded = verdict.status !== "ERROR"
   const saved = await runInTransaction(async (tx) => {
     const row = await finishAiEvaluation(
       job.id,
       claim,
       {
         assignmentStatus: graded ? verdict.status : "PENDING",
-        internalStatus: graded
-          ? AI_EVALUATION_GRADED
-          : verdict.status === "REVIEW"
-            ? AI_EVALUATION_REVIEW
-            : AI_EVALUATION_FAILED,
+        internalStatus: graded ? AI_EVALUATION_GRADED : AI_EVALUATION_FAILED,
         internalComments: graded ? null : verdict.comments,
         comments: graded ? verdict.comments : null,
       },
@@ -98,27 +89,12 @@ export async function processNextAiEvaluation() {
   const {
     general: { supportEmail },
   } = await getSiteConfig()
-  if (verdict.status === "REVIEW" && supportEmail && job.siteUrl) {
-    const sent = await sendAssignmentReviewEmail({
-      email: supportEmail,
-      siteUrl: job.siteUrl,
-      courseSlug: course.slug,
-      sectionSlug: section.slug,
-      assignmentTitle: section.title,
-      submissionId: job.id,
-    })
-    if (!sent.success)
-      console.error("Could not send assignment review email", { submissionId: job.id })
-  }
-  if (
-    (verdict.status === "PASS" || verdict.status === "FAIL") &&
-    section.evaluationEmailAutomated &&
-    job.siteUrl
-  ) {
+  if (graded && section.evaluationEmailAutomated && job.siteUrl) {
     const sent = await sendAssignmentEvaluationEmail({
       email: enrollee.email,
       siteUrl: job.siteUrl,
       supportEmail,
+      evaluatedByAi: true,
       recipientName: enrollee.name,
       status: verdict.status,
       courseSlug: course.slug,

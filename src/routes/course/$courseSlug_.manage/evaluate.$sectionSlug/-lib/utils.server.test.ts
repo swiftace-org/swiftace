@@ -2,7 +2,7 @@ import { expect, it, vi } from "vite-plus/test"
 
 import { sendSesEmail } from "@/lib/utils.server"
 
-import { sendAssignmentEvaluationEmail, sendAssignmentReviewEmail } from "./utils.server"
+import { sendAssignmentEvaluationEmail } from "./utils.server"
 
 vi.mock("@/lib/utils.server", () => ({
   getSiteUrl: () => "https://example.com",
@@ -33,30 +33,24 @@ it.each([
   )
 })
 
-it("emails support with a link to review the submission", async () => {
-  await sendAssignmentReviewEmail({
-    email: "support@example.com",
-    siteUrl: "https://example.com",
-    courseSlug: "python",
-    sectionSlug: "analysis",
-    assignmentTitle: "Analysis",
-    submissionId: 42,
-  })
-  expect(sendSesEmail).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      to: "support@example.com",
-      subject: "Instructor review needed for Analysis",
-      reactBody: expect.objectContaining({
-        props: expect.objectContaining({
-          children: expect.arrayContaining([
-            expect.objectContaining({
-              props: expect.objectContaining({
-                href: "https://example.com/course/python/manage/evaluate/analysis",
-              }),
-            }),
-          ]),
-        }),
-      }),
-    }),
-  )
-})
+it.each([true, false])(
+  "shows reply instructions for AI grading only (%s)",
+  async (evaluatedByAi) => {
+    await sendAssignmentEvaluationEmail({
+      email: "learner@example.com",
+      supportEmail: "support@example.com",
+      evaluatedByAi,
+      recipientName: "Learner",
+      status: "FAIL",
+      courseSlug: "python",
+      courseTitle: "Python",
+      sectionSlug: "analysis",
+      assignmentTitle: "Analysis",
+      submissionId: 1,
+      comments: "Please include the result.",
+    })
+    const email = vi.mocked(sendSesEmail).mock.lastCall?.[0].reactBody
+    expect(JSON.stringify(email)).toContain("Please include the result.")
+    expect(JSON.stringify(email).includes("reply to this email")).toBe(evaluatedByAi)
+  },
+)

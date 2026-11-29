@@ -45,7 +45,7 @@ describe("AI assignment evaluation", () => {
     ).toBe("https://raw.githubusercontent.com/org/notebooks/main/work.ipynb")
     expect(notebookDownloadUrl("https://colab.research.google.com.example/drive/work")).toBeNull()
   })
-  it.each(["PASS", "FAIL", "REVIEW"])("handles a %s verdict", async (status) => {
+  it.each(["PASS", "FAIL"])("handles a %s verdict", async (status) => {
     const fetcher = vi
       .fn()
       .mockResolvedValueOnce(Response.json(notebook))
@@ -70,6 +70,7 @@ describe("AI assignment evaluation", () => {
     const body = JSON.parse(fetcher.mock.calls[1][1].body)
     expect(body.model).toBe("selected-model")
     expect(body.reasoning).toEqual({ effort: "high" })
+    expect(body.text.format.schema.properties.status.enum).toEqual(["PASS", "FAIL"])
     expect(body.input).toContain("Handle missing values.")
     expect(body.input).toContain("sales.fillna(0).sum()")
     expect(body.input).toContain("42")
@@ -149,7 +150,7 @@ describe("AI assignment evaluation", () => {
     expect(verdict.comments).toBe("[Click]([link removed]) or try example[.]org.")
   })
 
-  it.each(["unsupported", "incomplete"])("reports a %s response", async (status) => {
+  it.each(["REVIEW", "unsupported", "incomplete"])("reports a %s response", async (status) => {
     const fetcher = vi
       .fn()
       .mockResolvedValueOnce(Response.json(notebook))

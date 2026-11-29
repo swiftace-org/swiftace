@@ -37,7 +37,7 @@ export type LearnerSubmission = {
   /** The evaluator's feedback, pre-rendered — it is written as markdown. */
   commentsHtml: string | null
   plainComments: string | null
-  aiEvaluation: "processing" | "failed" | "review" | null
+  aiEvaluation: "processing" | "failed" | null
   evaluationIssue: string | null
 }
 

@@ -11,7 +11,6 @@ import type {
 import {
   AI_EVALUATION_GRADED,
   AI_EVALUATION_FAILED,
-  AI_EVALUATION_REVIEW,
   AI_EVALUATION_QUEUED,
   AI_EVALUATION_RUNNING_PREFIX,
 } from "../-lib/constants"
@@ -80,12 +79,10 @@ async function toLearnerSubmission(
   const aiEvaluation =
     row.internalStatus === AI_EVALUATION_FAILED
       ? "failed"
-      : row.internalStatus === AI_EVALUATION_REVIEW
-        ? "review"
-        : row.internalStatus === AI_EVALUATION_QUEUED ||
-            row.internalStatus?.startsWith(AI_EVALUATION_RUNNING_PREFIX)
-          ? "processing"
-          : null
+      : row.internalStatus === AI_EVALUATION_QUEUED ||
+          row.internalStatus?.startsWith(AI_EVALUATION_RUNNING_PREFIX)
+        ? "processing"
+        : null
   const plainComments = row.internalStatus === AI_EVALUATION_GRADED ? row.comments : null
   return {
     id: row.id,

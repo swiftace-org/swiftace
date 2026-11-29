@@ -82,9 +82,6 @@ export function SubmissionHistory({
 
           <SubmissionDetails fields={submission.fields} />
 
-          {submission.aiEvaluation === "review" && (
-            <p className="text-sm text-muted-foreground">Waiting for instructor review.</p>
-          )}
           {submission.aiEvaluation === "failed" && (
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">

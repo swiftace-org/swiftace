@@ -1,10 +1,10 @@
 import AssignmentEvaluationEmail from "@/emails/assignment-evaluation-email"
-import AssignmentReviewEmail from "@/emails/assignment-review-email"
 import { getSiteUrl, readEmailBrand, sendSesEmail } from "@/lib/utils.server"
 
 export async function sendAssignmentEvaluationEmail({
   email,
   supportEmail,
+  evaluatedByAi,
   siteUrl = getSiteUrl(),
   recipientName,
   status,
@@ -17,6 +17,7 @@ export async function sendAssignmentEvaluationEmail({
 }: {
   email: string
   supportEmail?: string
+  evaluatedByAi?: boolean
   siteUrl?: string
   recipientName: string
   status: "PASS" | "FAIL"
@@ -43,34 +44,7 @@ export async function sendAssignmentEvaluationEmail({
       courseUrl,
       submissionId,
       comments,
-    }),
-  })
-}
-
-export async function sendAssignmentReviewEmail({
-  email,
-  siteUrl,
-  courseSlug,
-  sectionSlug,
-  assignmentTitle,
-  submissionId,
-}: {
-  email: string
-  siteUrl: string
-  courseSlug: string
-  sectionSlug: string
-  assignmentTitle: string
-  submissionId: number
-}) {
-  const url = `${siteUrl}/course/${courseSlug}/manage/evaluate/${sectionSlug}`
-  return sendSesEmail({
-    to: email,
-    subject: `Instructor review needed for ${assignmentTitle}`,
-    reactBody: AssignmentReviewEmail({
-      brand: await readEmailBrand(siteUrl),
-      assignmentTitle,
-      submissionId,
-      reviewUrl: url,
+      evaluatedByAi,
     }),
   })
 }

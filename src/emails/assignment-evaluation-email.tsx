@@ -14,6 +14,7 @@ interface AssignmentEvaluationEmailProps {
   courseUrl: string
   submissionId: number
   comments: string | null
+  evaluatedByAi?: boolean
 }
 
 export default function AssignmentEvaluationEmail({
@@ -26,6 +27,7 @@ export default function AssignmentEvaluationEmail({
   courseUrl,
   submissionId,
   comments,
+  evaluatedByAi,
 }: AssignmentEvaluationEmailProps) {
   const passed = status === "PASS"
 
@@ -60,6 +62,11 @@ export default function AssignmentEvaluationEmail({
         <Text className="text-sm my-6">
           Review the feedback and assignment guidelines. You can submit a revised attempt 24 hours
           after your last submission.
+        </Text>
+      )}
+      {evaluatedByAi && (
+        <Text className="text-sm my-6">
+          If you think the AI evaluation is wrong, reply to this email.
         </Text>
       )}
       <Section className="my-6 text-center">
