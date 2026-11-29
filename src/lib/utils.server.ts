@@ -272,9 +272,9 @@ function isString(value: unknown): value is string {
  * What every email's header needs, so a template never reaches for the config itself. The
  * icon goes as a PNG, since Gmail won't show SVGs and some clients stretch a narrow logo.
  */
-export async function readEmailBrand(): Promise<EmailBrand> {
+export async function readEmailBrand(siteUrl = getSiteUrl()): Promise<EmailBrand> {
   const { general, branding } = toPublicSiteConfig(await getSiteConfig())
-  return { siteName: general.siteName, logoUrl: `${getSiteUrl()}${branding.iconUrl}` }
+  return { siteName: general.siteName, logoUrl: `${siteUrl}${branding.iconUrl}` }
 }
 
 let posthogClient: { settings: string; client: PostHog } | undefined

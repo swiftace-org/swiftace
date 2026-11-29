@@ -13,6 +13,8 @@ function ensureServerEnv(key: string) {
   throw new Error(`'${key}' enviroment variable is not set`)
 }
 
+export const OPENAI_BASE_URL = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1"
+
 export const NODE_ENV = process.env.NODE_ENV
 
 export const DATABASE_URL = ensureServerEnv("DATABASE_URL")

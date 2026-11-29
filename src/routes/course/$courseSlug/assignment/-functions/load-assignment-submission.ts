@@ -8,6 +8,11 @@ import type {
   SubmissionRequirement,
 } from "@/types/assignment"
 
+import {
+  AI_EVALUATION_GRADED,
+  AI_EVALUATION_QUEUED,
+  AI_EVALUATION_RUNNING_PREFIX,
+} from "../-lib/constants"
 import { readAssignmentSectionBySlug, readEnrolleeAssignmentSubmissions } from "../-lib/db.server"
 import { ASSIGNMENT_STATUS_VALUES } from "../../../-lib/constants"
 import { canOpenSection, toSubmissionRequirements } from "../../../-lib/utils"
@@ -56,24 +61,24 @@ export const loadAssignmentSubmission = createServerFn({ method: "GET" })
     }
   })
 
-/** Feedback is written as markdown by the evaluator, so it is rendered rather than printed. */
+/** Render instructor feedback as Markdown and preserve AI feedback as plain text. */
 async function toLearnerSubmission(
-  row: {
-    id: number
-    createdAt: Date
-    answers: unknown
-    assignmentStatus: string | null
-    isDraft: boolean
-    comments: string | null
-  },
+  row: Awaited<ReturnType<typeof readEnrolleeAssignmentSubmissions>>[number],
   requirements: SubmissionRequirement[],
 ): Promise<LearnerSubmission> {
+  const aiEvaluationInProgress =
+    row.internalStatus === AI_EVALUATION_QUEUED ||
+    row.internalStatus?.startsWith(AI_EVALUATION_RUNNING_PREFIX) === true
+  const plainComments = row.internalStatus === AI_EVALUATION_GRADED ? row.comments : null
   return {
     id: row.id,
     submittedAt: row.createdAt,
     status: toLearnerStatus(row.assignmentStatus, row.isDraft),
     fields: await toRenderedSubmissionFields(row.answers, requirements),
-    commentsHtml: row.comments ? (await renderMarkdown(row.comments)).markup : null,
+    commentsHtml:
+      row.comments && !plainComments ? (await renderMarkdown(row.comments)).markup : null,
+    plainComments,
+    aiEvaluationInProgress,
   }
 }
 

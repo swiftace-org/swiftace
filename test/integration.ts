@@ -83,7 +83,7 @@ try {
     if (i > 300) throw new Error("The server didn't start")
     await Bun.sleep(100)
   }
-  page = await browser.newPage()
+  page = await (await browser.newContext()).newPage()
   // Holds back the client's scripts, so each page's server HTML shows well before React hydrates
   // it, as on a slow machine. CI sets it, so every step has to wait for its controls to hydrate.
   const scriptDelay = Number(process.env.TEST_SCRIPT_DELAY_MS ?? 0)
@@ -180,6 +180,105 @@ try {
     `insert into course_enrollments (created_at, updated_at, course_id, enrollee_id, deleted)
      select now(), now(), c.id, a.id, false from courses c, accounts a where c.name = $1 and a.email = $2`,
     [COURSE, EMAIL],
+  )
+
+  // Two tabs can both have an enabled Submit button before either attempt reaches the server.
+  const assignmentUrl = `${base}/course/${COURSE}/assignment/notebook-review/submit`
+  const concurrentPage = await page.context().newPage()
+  try {
+    const tabs = [page, concurrentPage]
+    await Promise.all(
+      tabs.map(async (tab) => {
+        await tab.goto(assignmentUrl)
+        await (
+          await hydrated(tab.getByLabel("Notebook link", { exact: false }))
+        ).fill("https://example.com/work")
+      }),
+    )
+    await Promise.all(
+      tabs.map((tab) => tab.getByRole("button", { name: "Submit", exact: true }).click()),
+    )
+    await Promise.all(
+      tabs.map((tab) =>
+        tab
+          .getByText(/You can submit again in|Your submissions/)
+          .first()
+          .waitFor(),
+      ),
+    )
+    const attempts = await db.query(
+      "select id from course_assignment_submissions where is_draft = false",
+    )
+    check(attempts.rowCount === 1, "concurrent final submissions respect the default cooldown")
+    const waiting = (await page.getByText(/You can submit again in/).isVisible())
+      ? page
+      : concurrentPage
+    await waiting.getByRole("button", { name: "Save as draft" }).click()
+    await waiting.getByText("Draft", { exact: true }).waitFor()
+    const drafts = await db.query("select id from course_assignment_submissions where is_draft")
+    check(drafts.rowCount === 1, "drafts can still be saved during the cooldown")
+  } finally {
+    await concurrentPage.close()
+  }
+
+  // An expired claim can be recovered after a restart and follows the same cooldown as any attempt.
+  await db.query(
+    `update course_assignment_submissions set created_at = (now() at time zone 'utc') - interval '25 hours'`,
+  )
+  const stalled = await db.query(
+    `insert into course_assignment_submissions
+         (course_id, section_id, enrollee_id, assignment, assignment_status, internal_status, internal_comments, updated_at)
+     select s.course_id, s.id, a.id, '{}'::json, 'PROCESSING', 'AI_RUNNING:expired', $2,
+            (now() at time zone 'utc') - interval '6 minutes'
+     from course_sections s, accounts a
+     where s.slug = 'notebook-review' and a.email = $1 returning id`,
+    [EMAIL, base],
+  )
+  await page.goto(assignmentUrl)
+  await page.getByText(/This assignment no longer uses AI grading/).waitFor()
+  const recovered = await db.query(
+    "select assignment_status, internal_status from course_assignment_submissions where id = $1",
+    [stalled.rows[0].id],
+  )
+  check(
+    recovered.rows[0].assignment_status === "FAIL" &&
+      recovered.rows[0].internal_status === "AI_GRADED",
+    "an expired AI grading claim resolves to Fail with a saved reason",
+  )
+
+  await (
+    await hydrated(page.getByLabel("Notebook link", { exact: false }))
+  ).fill("https://example.com/corrected")
+  await page.getByRole("button", { name: "Submit", exact: true }).click()
+  await page.getByText(/You can submit again in .*hours/).waitFor()
+  check(
+    (await db.query("select id from course_assignment_submissions where is_draft = false"))
+      .rowCount === 2,
+    "a grading failure uses the normal submission cooldown",
+  )
+
+  const receivedFailureEmail = () =>
+    fakes.state.emails.some(
+      (email) =>
+        email.to.includes(EMAIL) &&
+        email.subject.startsWith("Evaluation result for Notebook Review") &&
+        email.text.includes("AI grading could not complete") &&
+        email.text.includes("reply to this email"),
+    )
+  for (let i = 0; i < 30 && !receivedFailureEmail(); i++) await Bun.sleep(100)
+  check(receivedFailureEmail(), "a technical failure sends a grading email with reply instructions")
+
+  await db.query(
+    `update course_assignment_submissions
+     set created_at = (now() at time zone 'utc') - interval '24 hours 1 minute' where id = $1`,
+    [stalled.rows[0].id],
+  )
+  await page.getByRole("button", { name: "Submit", exact: true }).click()
+  await page.getByText("Submission received.", { exact: true }).waitFor()
+  check(
+    (await db.query("select id from course_assignment_submissions where is_draft = false"))
+      .rowCount === 3,
+    "the learner can resubmit after 24 hours",
   )
 
   // A certificate: pdf-lib draws on the template, PDFium renders the preview, Jimp encodes it.
@@ -328,12 +427,22 @@ async function seed(client: pg.Client) {
     `insert into courses (created_at, updated_at, owner_id, name, title, short_description, published, visibility,
        certificate_template, offers_certificate, is_paid, deleted, sections)
      values (now(), now(), $1, $2, 'Integration Course', 'A course for the integration test', true, 'PUBLIC',
-       $3, true, false, false, '[]') returning id`,
+       $3, true, false, false, '["first-lesson","notebook-review"]') returning id`,
     [ownerId, COURSE, `${fakes.url}/certificate-template.pdf`],
   )
   await client.query(
     `insert into course_sections (created_at, updated_at, course_id, slug, title, section_type, deleted, visibility)
      values (now(), now(), $1, 'first-lesson', 'First Lesson', 'LESSON', false, 'PUBLIC')`,
     [course.rows[0]!.id],
+  )
+  await client.query(
+    `insert into course_sections (course_id,slug,title,section_type,visibility,allow_draft,submission_requirements)
+     values ($1,'notebook-review','Notebook Review','ASSIGNMENT','VISIBLE',true,$2)`,
+    [
+      course.rows[0]!.id,
+      JSON.stringify([
+        { id: "notebook", title: "Notebook link", required: true, validation: "URL" },
+      ]),
+    ],
   )
 }

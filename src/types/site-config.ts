@@ -146,7 +146,7 @@ export type IntegrationSettings = {
   }
   turnstile: { enabled: boolean; siteKey: string; secretKey: string }
   posthog: { enabled: boolean; projectToken: string; host: string }
-  /** Powers the AI tutor, whose own settings are on `/manage/ai-tutor`. */
+  aiEvaluation: { enabled: boolean; model: string }
   openai: { enabled: boolean; apiKey: string }
 }
 
@@ -172,5 +172,6 @@ export type ManageConfigPageData = {
   legal: LegalSettings
   /** With every secret blanked; `savedSecrets` names the ones stored, as `integration.field`. */
   integrations: IntegrationSettings
+  evaluationModels: string[]
   savedSecrets: string[]
 }

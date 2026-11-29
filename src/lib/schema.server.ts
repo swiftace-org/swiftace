@@ -484,8 +484,6 @@ export const courseSections = pgTable(
     resources: text("resources"),
     alwaysOpen: boolean("always_open").default(false).notNull(),
     dueDate: timestamp("due_date"),
-    // Automated evaluation is not supported: nothing here runs `evaluation_script`, so these
-    // three are declared for a complete mirror and read by nothing. See `ASSIGNMENT_STATUS_OPTIONS`.
     evaluationType: text("evaluation_type"),
     evaluationScript: text("evaluation_script"),
     evaluationEmailAutomated: boolean("evaluation_email_automated").default(true).notNull(),

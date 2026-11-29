@@ -91,6 +91,7 @@ export function SubmissionActions({ submission }: { submission: AssignmentSubmis
           )
         })}
       </div>
+      {submission.evaluatedByAi && <p className="text-xs text-muted-foreground">Evaluated by AI</p>}
       {submission.evaluator ? (
         <p className="text-xs text-muted-foreground">
           Evaluated by {submission.evaluator.name} (@{submission.evaluator.username})

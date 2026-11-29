@@ -98,6 +98,7 @@ export async function readAssignmentSubmissions(
         submittedAt: effective.submittedAt,
         answers: courseAssignmentSubmissions.assignment,
         comments: courseAssignmentSubmissions.comments,
+        internalStatus: courseAssignmentSubmissions.internalStatus,
         accountId: accounts.id,
         name: accounts.name,
         username: accounts.username,
@@ -125,8 +126,8 @@ export async function readAssignmentSubmissions(
  * everything the result email is addressed and worded from — one query rather than three
  * follow-ups, since the mutation always needs all of it.
  */
-export async function readAssignmentSubmissionById(submissionId: number) {
-  const [submission] = await db
+export async function readAssignmentSubmissionById(submissionId: number, tx: Queryable) {
+  const [submission] = await tx
     .select({
       id: courseAssignmentSubmissions.id,
       courseId: courseAssignmentSubmissions.courseId,
@@ -154,6 +155,7 @@ export async function readAssignmentSubmissionById(submissionId: number) {
       ),
     )
     .limit(1)
+    .for("update", { of: courseAssignmentSubmissions })
 
   return submission ?? null
 }
@@ -234,6 +236,8 @@ export async function updateAssignmentSubmissionEvaluation(
       assignmentStatus: fields.assignmentStatus,
       evaluatorId: fields.evaluatorId,
       comments: fields.comments,
+      internalStatus: sql`case when left(${courseAssignmentSubmissions.internalStatus}, 3) = 'AI_'
+        then null else ${courseAssignmentSubmissions.internalStatus} end`,
       internalComments: fields.comments,
     })
     .where(eq(courseAssignmentSubmissions.id, submissionId))

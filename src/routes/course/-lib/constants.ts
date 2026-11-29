@@ -22,11 +22,6 @@ export const SECTION_COMPLETE_PROGRESS = 100
  * The status an enrollee has on an assignment, mirroring `CourseAssignmentStatus` plus the
  * two states the legacy dashboard derived rather than stored: a submission with no status
  * counts as PENDING, or as DRAFT when `is_draft` is set.
- *
- * PROCESSING is legacy residue: it meant "an automated evaluator has this one", and nothing here
- * sets it — `course_sections.evaluation_type` and the worker behind it are not carried over. It
- * stays because 48 live submissions still hold it, and an admin needs to see those in the queue
- * rather than have them render as a blank status.
  */
 export const ASSIGNMENT_STATUS_OPTIONS = [
   { value: "PENDING", label: "Pending" },

@@ -1,3 +1,6 @@
+import { useRouter } from "@tanstack/react-router"
+import { useEffect } from "react"
+
 import { Markdown } from "@/components/markdown"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatRelativeTime } from "@/lib/utils"
@@ -17,6 +20,14 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en", {
  * an answer can be an essay, and feedback usually is.
  */
 export function SubmissionHistory({ submissions }: { submissions: LearnerSubmission[] }) {
+  const router = useRouter()
+  const isProcessing = submissions.some((submission) => submission.aiEvaluationInProgress)
+  useEffect(() => {
+    if (!isProcessing) return
+    const timer = setInterval(() => void router.invalidate(), 5000)
+    return () => clearInterval(timer)
+  }, [router, isProcessing])
+
   return (
     <div className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">Your submissions</h2>
@@ -37,12 +48,18 @@ export function SubmissionHistory({ submissions }: { submissions: LearnerSubmiss
 
           <SubmissionDetails fields={submission.fields} />
 
-          {submission.commentsHtml && (
+          {(submission.commentsHtml || submission.plainComments) && (
             <div className="flex flex-col gap-1 border-t pt-3">
               <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Feedback
               </p>
-              <Markdown markup={submission.commentsHtml} className="prose-sm" />
+              {submission.plainComments ? (
+                <p className="text-sm whitespace-pre-wrap break-words">
+                  {submission.plainComments}
+                </p>
+              ) : (
+                <Markdown markup={submission.commentsHtml ?? ""} className="prose-sm" />
+              )}
             </div>
           )}
         </div>

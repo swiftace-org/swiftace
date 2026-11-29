@@ -3,6 +3,9 @@ import { getSiteUrl, readEmailBrand, sendSesEmail } from "@/lib/utils.server"
 
 export async function sendAssignmentEvaluationEmail({
   email,
+  supportEmail,
+  evaluatedByAi,
+  siteUrl = getSiteUrl(),
   recipientName,
   status,
   courseSlug,
@@ -13,6 +16,9 @@ export async function sendAssignmentEvaluationEmail({
   comments,
 }: {
   email: string
+  supportEmail?: string
+  evaluatedByAi?: boolean
+  siteUrl?: string
   recipientName: string
   status: "PASS" | "FAIL"
   courseSlug: string
@@ -22,14 +28,14 @@ export async function sendAssignmentEvaluationEmail({
   submissionId: number
   comments: string | null
 }): Promise<{ success: true } | { success: false; error: unknown }> {
-  const siteUrl = getSiteUrl()
   const courseUrl = `${siteUrl}/course/${courseSlug}`
 
   return sendSesEmail({
     to: email,
+    cc: supportEmail && supportEmail.toLowerCase() !== email.toLowerCase() ? [supportEmail] : [],
     subject: `Evaluation result for ${assignmentTitle} — ${courseTitle}`,
     reactBody: AssignmentEvaluationEmail({
-      brand: await readEmailBrand(),
+      brand: await readEmailBrand(siteUrl),
       recipientName,
       status,
       assignmentTitle,
@@ -38,6 +44,7 @@ export async function sendAssignmentEvaluationEmail({
       courseUrl,
       submissionId,
       comments,
+      evaluatedByAi,
     }),
   })
 }

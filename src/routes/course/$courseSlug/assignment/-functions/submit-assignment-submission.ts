@@ -1,14 +1,22 @@
 import { createServerFn } from "@tanstack/react-start"
 
+import { runInTransaction } from "@/lib/schema.server"
 import { authMiddleware } from "@/lib/utils"
-import { captureEvent, readCourseForViewer } from "@/lib/utils.server"
+import { captureEvent, getSiteUrl, readCourseForViewer } from "@/lib/utils.server"
 
-import { createAssignmentSubmission, readAssignmentSectionBySlug } from "../-lib/db.server"
-import { validateSubmissionAnswers } from "../-lib/utils"
+import { validateAiEvaluation } from "../-lib/ai-evaluation-queue.server"
+import { getSubmissionNotebookUrl } from "../-lib/ai-evaluation.server"
+import {
+  createAssignmentSubmission,
+  lockSubmissionAttempts,
+  readSubmissionCooldown,
+  readAssignmentSectionBySlug,
+} from "../-lib/db.server"
+import { formatCooldownError, validateSubmissionAnswers } from "../-lib/utils"
 import { canOpenSection, toSubmissionRequirements } from "../../../-lib/utils"
 
 type SubmitResult =
-  | { submitted: true; isDraft: boolean }
+  | { submitted: true; isDraft: boolean; queued: boolean }
   | {
       error: string
       /** A message per requirement id, so the form can mark the offending inputs. */
@@ -67,18 +75,42 @@ export const submitAssignmentSubmission = createServerFn({ method: "POST" })
 
     // `allow_draft` is read from the section rather than trusted from the form, so a draft
     // can't be parked outside the evaluation queue on an assignment that doesn't offer them.
-    const isDraft = data.isDraft && !!section.allowDraft
+    const isDraft = data.isDraft === true && !!section.allowDraft
+
+    const queued = !isDraft && section.evaluationType === "AI"
+    if (queued) {
+      const configuration = await validateAiEvaluation(section)
+      if ("error" in configuration) return configuration
+      if (!getSubmissionNotebookUrl(answers))
+        return { error: "Submit exactly one public Google Colab notebook link." }
+    }
 
     try {
-      await createAssignmentSubmission({
-        courseId: viewer.course.id,
-        sectionId: section.id,
-        enrolleeId: account.id,
-        assignment: answers,
-        isDraft,
+      const result = await runInTransaction(async (tx) => {
+        if (!isDraft) {
+          await lockSubmissionAttempts(section.id, account.id, tx)
+          const error = formatCooldownError(
+            await readSubmissionCooldown(section.id, account.id, tx),
+          )
+          if (error) return { error }
+        }
+        await createAssignmentSubmission(
+          {
+            courseId: viewer.course.id,
+            sectionId: section.id,
+            enrolleeId: account.id,
+            assignment: answers,
+            isDraft,
+            evaluationSiteUrl: queued ? getSiteUrl() : undefined,
+          },
+          tx,
+        )
       })
-    } catch (error) {
-      console.error("submitAssignmentSubmission: failed to record the submission", error)
+      if (result) return result
+    } catch {
+      console.error("submitAssignmentSubmission: failed to record the submission", {
+        sectionId: section.id,
+      })
       return { error: "Couldn't record your submission. Please try again." }
     }
 
@@ -89,5 +121,5 @@ export const submitAssignmentSubmission = createServerFn({ method: "POST" })
         sectionSlug: data.sectionSlug,
       })
     }
-    return { submitted: true, isDraft }
+    return { submitted: true, isDraft, queued }
   })

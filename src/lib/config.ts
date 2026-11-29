@@ -119,5 +119,6 @@ export const DEFAULT_INTEGRATION_SETTINGS: IntegrationSettings = {
   },
   turnstile: { enabled: false, siteKey: "", secretKey: "" },
   posthog: { enabled: false, projectToken: "", host: "https://us.i.posthog.com" },
+  aiEvaluation: { enabled: false, model: "gpt-6.1-terra" },
   openai: { enabled: false, apiKey: "" },
 }

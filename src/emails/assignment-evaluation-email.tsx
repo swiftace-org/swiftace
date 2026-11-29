@@ -14,6 +14,7 @@ interface AssignmentEvaluationEmailProps {
   courseUrl: string
   submissionId: number
   comments: string | null
+  evaluatedByAi?: boolean
 }
 
 export default function AssignmentEvaluationEmail({
@@ -26,13 +27,18 @@ export default function AssignmentEvaluationEmail({
   courseUrl,
   submissionId,
   comments,
+  evaluatedByAi,
 }: AssignmentEvaluationEmailProps) {
   const passed = status === "PASS"
 
   return (
     <EmailLayout brand={brand} preview={`Your submission for ${assignmentTitle} has been graded`}>
       <Heading className="text-2xl text-center font-normal my-6">
-        {passed ? "Your submission passed" : "Your submission needs changes"}
+        {passed
+          ? "Your submission passed"
+          : evaluatedByAi
+            ? "Your submission did not pass"
+            : "Your submission needs changes"}
       </Heading>
       <Text className="text-sm my-6">Hi {recipientName},</Text>
       <Text className="text-sm my-6">
@@ -58,8 +64,13 @@ export default function AssignmentEvaluationEmail({
       ) : null}
       {passed ? null : (
         <Text className="text-sm my-6">
-          Fix the issues above and submit again — only your latest submission is graded. Re-read the
-          submission guidelines on the assignment page before you resubmit.
+          Review the feedback before submitting again. You can submit another attempt 24 hours after
+          your last submission.
+        </Text>
+      )}
+      {evaluatedByAi && (
+        <Text className="text-sm my-6">
+          If you think the AI evaluation is wrong, reply to this email.
         </Text>
       )}
       <Section className="my-6 text-center">

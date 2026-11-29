@@ -70,7 +70,9 @@ export function SubmissionForm({
         type: "success",
         description: result.isDraft
           ? "Draft saved."
-          : "Submission received. We'll let you know your result.",
+          : result.queued
+            ? "Submission saved. AI evaluation is queued."
+            : "Submission received.",
       })
       setAnswers({})
       await router.invalidate()
@@ -141,7 +143,7 @@ export function SubmissionForm({
         </div>
         <FieldError>{error}</FieldError>
         <p className="text-sm text-muted-foreground">
-          You can submit multiple times. Only your last submission will be evaluated.
+          You can make one final submission every 24 hours.
         </p>
       </div>
 

@@ -11,6 +11,13 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
@@ -29,10 +36,12 @@ import {
 export function IntegrationSettingsForm({
   settings,
   savedSecrets: initialSavedSecrets,
+  evaluationModels = [],
   integration,
 }: {
   settings: IntegrationSettings
   savedSecrets: string[]
+  evaluationModels?: string[]
   integration?: Integration
 }) {
   const shown = integration
@@ -107,16 +116,40 @@ export function IntegrationSettingsForm({
               {(integration !== "notebookPreview" || current.enabled) && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   {Object.entries(fields as Record<string, IntegrationFieldDetail>).map(
-                    ([key, field]) => (
-                      <IntegrationField
-                        key={key}
-                        id={`${id}-${key}`}
-                        field={field}
-                        value={String(current[key] ?? "")}
-                        isSaved={savedSecrets.includes(`${integration}.${key}`)}
-                        onChange={(value) => updateIntegration(integration, { [key]: value })}
-                      />
-                    ),
+                    ([key, field]) =>
+                      integration === "aiEvaluation" && key === "model" ? (
+                        <Field key={key}>
+                          <FieldLabel htmlFor={`${id}-model`}>{field.label}</FieldLabel>
+                          <Select
+                            value={values.aiEvaluation.model}
+                            onValueChange={(model) => {
+                              if (model) updateIntegration(integration, { model })
+                            }}
+                          >
+                            <SelectTrigger id={`${id}-model`} className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {[...new Set([...evaluationModels, values.aiEvaluation.model])]
+                                .filter(Boolean)
+                                .map((model) => (
+                                  <SelectItem key={model} value={model}>
+                                    {model}
+                                  </SelectItem>
+                                ))}
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                      ) : (
+                        <IntegrationField
+                          key={key}
+                          id={`${id}-${key}`}
+                          field={field}
+                          value={String(current[key] ?? "")}
+                          isSaved={savedSecrets.includes(`${integration}.${key}`)}
+                          onChange={(value) => updateIntegration(integration, { [key]: value })}
+                        />
+                      ),
                   )}
                 </div>
               )}
