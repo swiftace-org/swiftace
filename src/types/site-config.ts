@@ -7,6 +7,7 @@ import type { UpdateSettings } from "@/types/updates"
  */
 export type SiteConfig = {
   general: GeneralSettings
+  courseNotice: CourseNoticeSettings
   branding: BrandingSettings
   home: HomeSettings
   pricing: PricingSettings
@@ -32,7 +33,7 @@ export type PublicSiteConfig = {
 /** Each section is a row of its own, so saving one can't write back a stale copy of another. */
 export type SiteConfigSection = keyof SiteConfig
 
-export type ManageConfigTab = SiteConfigSection | "notebookPreview"
+export type ManageConfigTab = Exclude<SiteConfigSection, "courseNotice"> | "notebookPreview"
 
 export type GeneralSettings = {
   siteName: string
@@ -44,6 +45,8 @@ export type GeneralSettings = {
   supportEmail: string
   socialLinks: SocialLink[]
 }
+
+export type CourseNoticeSettings = { enabled: boolean; message: string }
 
 export type SocialLink = { label: string; url: string }
 
@@ -166,6 +169,7 @@ export type EmailBrand = { siteName: string; logoUrl: string }
 
 export type ManageConfigPageData = {
   general: GeneralSettings
+  courseNotice: CourseNoticeSettings
   branding: BrandingSettings
   home: HomeSettings
   pricing: PricingSettings

@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { ManageConfigTab } from "@/types/site-config"
 
 import { BrandingSettings } from "./-components/branding-settings"
+import { CourseNoticeForm } from "./-components/course-notice-form"
 import { GeneralSettingsForm } from "./-components/general-settings-form"
 import { HomeSettingsForm } from "./-components/home-settings-form"
 import { IntegrationSettingsForm } from "./-components/integration-settings-form"
@@ -25,8 +26,17 @@ export const Route = createFileRoute("/(manage)/manage/config/")({
 })
 
 function ManageConfigPage() {
-  const { general, branding, home, pricing, legal, integrations, evaluationModels, savedSecrets } =
-    Route.useLoaderData()
+  const {
+    general,
+    courseNotice,
+    branding,
+    home,
+    pricing,
+    legal,
+    integrations,
+    evaluationModels,
+    savedSecrets,
+  } = Route.useLoaderData()
   const { tab = DEFAULT_MANAGE_CONFIG_TAB } = Route.useSearch()
   const navigate = Route.useNavigate()
 
@@ -56,6 +66,8 @@ function ManageConfigPage() {
         </TabsList>
         <TabsContent value="general" className="space-y-8 pt-4">
           <GeneralSettingsForm settings={general} />
+          <Separator />
+          <CourseNoticeForm settings={courseNotice} />
           <Separator />
           <UpdateSettings />
         </TabsContent>

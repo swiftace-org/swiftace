@@ -208,6 +208,7 @@ function toSiteConfig(rows: { section: string; data: unknown }[]): SiteConfig {
 
   return {
     general: { ...general, socialLinks: general.socialLinks.filter(isSocialLink) },
+    courseNotice: mergeOverDefaults(DEFAULT_SITE_CONFIG.courseNotice, stored.courseNotice),
     branding: mergeOverDefaults(DEFAULT_SITE_CONFIG.branding, stored.branding),
     home: { ...home, stats: home.stats.filter(isHeroStat) },
     pricing: {
