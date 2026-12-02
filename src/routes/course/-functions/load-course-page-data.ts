@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
 
-import { readCourseForViewer } from "@/lib/utils.server"
+import { getSiteConfig, readCourseForViewer } from "@/lib/utils.server"
 import type { CourseSectionWithDescription } from "@/types/course"
 
 import { readCourseCertificateSlugForOwner } from "../$courseSlug_.manage/participants/-lib/db.server"
@@ -12,6 +12,7 @@ const NO_COURSE = {
   course: null,
   sections: [] as CourseSectionWithDescription[],
   isEnrolled: false,
+  courseNotice: null as string | null,
   courseProgress: 0,
   certificateSlug: null as string | null,
 }
@@ -114,10 +115,12 @@ export const loadCoursePageData = createServerFn({ method: "GET" })
       }),
     )
 
+    const notice = isEnrolled ? (await getSiteConfig()).courseNotice : null
     return {
       course: { ...courseDetails, descriptionHtml, additionalInformationHtml },
       sections: sectionsWithDescription,
       isEnrolled,
+      courseNotice: notice?.enabled ? notice.message : null,
       courseProgress: toCourseProgress(sectionsWithDescription, {
         isEnrolled,
         hasCertificate: !!certificateSlug,

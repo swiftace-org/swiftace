@@ -1,4 +1,5 @@
 import type {
+  CourseNoticeSettings,
   FaqItem,
   GeneralSettings,
   HeroStat,
@@ -12,6 +13,7 @@ import type { UpdateOverview, UpdateProgress, UpdateRequest } from "@/types/upda
 import {
   COMPANY_NAME_MAX_LENGTH,
   CONFIG_URL_MAX_LENGTH,
+  COURSE_NOTICE_MAX_LENGTH,
   DESCRIPTION_MAX_LENGTH,
   FAQ_ANSWER_MAX_LENGTH,
   FAQ_MAX_COUNT,
@@ -82,6 +84,20 @@ export function toGeneralSettings(
   }
 
   return { settings: { siteName, companyName, tagline, description, supportEmail, socialLinks } }
+}
+
+export function toCourseNoticeSettings(
+  values: CourseNoticeSettings,
+): { settings: CourseNoticeSettings } | { error: string } {
+  if (typeof values?.enabled !== "boolean" || typeof values.message !== "string") {
+    return { error: "Enter valid course notice settings." }
+  }
+  const message = values.message.trim()
+  if (values.enabled && !message) return { error: "Enter a message for the course notice." }
+  if (message.length > COURSE_NOTICE_MAX_LENGTH) {
+    return { error: `Course notice must be at most ${COURSE_NOTICE_MAX_LENGTH} characters.` }
+  }
+  return { settings: { enabled: values.enabled, message } }
 }
 
 function toSocialLinkError({ label, url }: SocialLink): string | null {

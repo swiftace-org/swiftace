@@ -1,4 +1,5 @@
 import { Outlet, createFileRoute, notFound } from "@tanstack/react-router"
+import { CircleAlertIcon } from "lucide-react"
 import { type CSSProperties, useEffect, useState } from "react"
 
 import { Sidebar, SidebarContent, SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
@@ -44,7 +45,7 @@ export const Route = createFileRoute("/course/$courseSlug")({
 })
 
 function CourseLayout() {
-  const { course, sections } = Route.useLoaderData()
+  const { course, sections, courseNotice } = Route.useLoaderData()
   const { account } = Route.useRouteContext()
   const { aiTutor } = useSiteConfig()
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(true)
@@ -68,7 +69,7 @@ function CourseLayout() {
       <SidebarProvider
         open={aiTutor.enabled && rightSidebarOpen}
         onOpenChange={setRightSidebarOpen}
-        className="h-screen min-h-0 overflow-hidden data-[resizing=true]:cursor-col-resize data-[resizing=true]:select-none data-[resizing=true]:**:transition-none"
+        className="h-dvh min-h-0 overflow-hidden data-[resizing=true]:cursor-col-resize data-[resizing=true]:select-none data-[resizing=true]:**:transition-none"
         data-resizing={isResizing}
         style={{ "--sidebar-width": `${panelWidth}px` } as CSSProperties}
       >
@@ -122,6 +123,22 @@ function CourseLayout() {
               </div>
             </SidebarInset>
           </SidebarProvider>
+          {courseNotice && (
+            <aside
+              aria-label="Course notice"
+              className="max-h-[30dvh] shrink-0 overflow-y-auto border-t border-destructive/30 bg-destructive/10 px-4 py-3"
+            >
+              <div className="mx-auto flex w-fit max-w-full items-start gap-2 text-sm">
+                <CircleAlertIcon
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-destructive"
+                />
+                <p className="min-w-0 font-medium wrap-anywhere whitespace-pre-line">
+                  {courseNotice}
+                </p>
+              </div>
+            </aside>
+          )}
         </div>
         {aiTutor.enabled && (
           <Sidebar side="right" className="[&>[data-slot=sidebar-inner]]:bg-background">
@@ -148,7 +165,7 @@ function CourseLayout() {
 function CourseLayoutPending() {
   const { aiTutor } = useSiteConfig()
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-dvh overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="relative flex shrink-0 items-center justify-between border-b px-2 py-1">
           <div className="flex items-center gap-1">

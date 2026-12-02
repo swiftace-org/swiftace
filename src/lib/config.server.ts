@@ -36,6 +36,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     supportEmail: "",
     socialLinks: [],
   },
+  courseNotice: { enabled: false, message: "" },
   branding: {
     icon: "",
     favicon: "",
