@@ -74,7 +74,7 @@ export function toUserDeletionBlockers({
     blockers.push(
       selfService
         ? "You have a subscription that has not ended. Use Manage billing to cancel it, then wait for it to end before deleting your account. Contact support if you need help."
-        : "They have a subscription that has not ended. Cancel it in Stripe before deleting the account.",
+        : "They have a subscription that has not ended. Cancel it with the billing provider before deleting the account.",
     )
   }
   return blockers

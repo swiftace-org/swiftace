@@ -3,26 +3,24 @@ import type Stripe from "stripe"
 
 import { readActiveSubscriptionByAccountId } from "@/lib/db.server"
 import { authMiddleware, integrationMiddleware } from "@/lib/utils"
-import { getSiteUrl } from "@/lib/utils.server"
+import { getSiteUrl, getSiteConfig } from "@/lib/utils.server"
 import type { SubscriptionInterval } from "@/types/subscription"
 
-import { readLatestSubscriptionByAccountId } from "../-lib/db.server"
+import { readManageableSubscriptions } from "../-lib/db.server"
+import { createPaddlePortal } from "../-lib/paddle.server"
 import { getStripeClient, readPriceIdForInterval } from "../-lib/utils.server"
 
-/**
- * Opens Stripe's hosted billing portal, where cancelling, resuming, card updates and plan
- * changes happen; every change comes back as a `customer.subscription.*` webhook. Passing an
- * `interval` deep-links to the confirm screen for that price, which is how switching works.
- */
+/** Plan changes use Stripe’s confirmation flow. Management always follows the original provider. */
 export const submitBillingPortalSession = createServerFn({ method: "POST" })
   .middleware([integrationMiddleware("billing"), authMiddleware])
-  .validator((data: { interval?: SubscriptionInterval }) => data)
+  .validator((data: { interval?: SubscriptionInterval; recordId?: number }) => data)
   .handler(async ({ data, context }): Promise<{ url: string } | { error: string }> => {
-    // The plain portal is keyed off the latest subscription rather than the active one, so a
-    // lapsed subscriber can still get in to fix their card. A switch needs a live one.
-    const subscription = data.interval
-      ? await readActiveSubscriptionByAccountId(context.account.id)
-      : await readLatestSubscriptionByAccountId(context.account.id)
+    const subscription =
+      data.recordId === undefined
+        ? await readActiveSubscriptionByAccountId(context.account.id)
+        : (await readManageableSubscriptions(context.account.id)).find(
+            (row) => row.id === data.recordId,
+          )
 
     if (!subscription) {
       return { error: "You don't have a subscription to manage yet." }
@@ -30,19 +28,31 @@ export const submitBillingPortalSession = createServerFn({ method: "POST" })
 
     if (
       data.interval &&
-      subscription.stripePriceId === (await readPriceIdForInterval(data.interval))
-    ) {
+      (data.recordId !== undefined ||
+        subscription.provider !== "stripe" ||
+        (await getSiteConfig()).integrations.billing.provider !== "stripe" ||
+        subscription.cancelAtPeriodEnd)
+    )
+      return { error: "Please manage your existing subscription in settings." }
+    if (subscription.provider === "paddle") {
+      try {
+        return await createPaddlePortal(subscription, context.account.email)
+      } catch {
+        return { error: "Could not open Paddle. Try again or use the link in your receipt." }
+      }
+    }
+    if (data.interval && subscription.priceId === (await readPriceIdForInterval(data.interval))) {
       return { error: "You're already on that plan." }
     }
 
     try {
       const flowData = data.interval
-        ? await buildPlanChangeFlow(subscription.stripeSubscriptionId, data.interval)
+        ? await buildPlanChangeFlow(subscription.subscriptionId, data.interval)
         : undefined
 
       const stripe = await getStripeClient()
       const session = await stripe.billingPortal.sessions.create({
-        customer: subscription.stripeCustomerId,
+        customer: subscription.customerId,
         return_url: `${getSiteUrl()}/settings`,
         ...(flowData ? { flow_data: flowData } : {}),
       })
@@ -61,18 +71,18 @@ export const submitBillingPortalSession = createServerFn({ method: "POST" })
  * being repriced, which we don't store, so the subscription is re-read from Stripe.
  */
 async function buildPlanChangeFlow(
-  stripeSubscriptionId: string,
+  subscriptionId: string,
   interval: SubscriptionInterval,
 ): Promise<Stripe.BillingPortal.SessionCreateParams.FlowData> {
-  const subscription = await (await getStripeClient()).subscriptions.retrieve(stripeSubscriptionId)
+  const subscription = await (await getStripeClient()).subscriptions.retrieve(subscriptionId)
 
   const item = subscription.items.data[0]
-  if (!item) throw new Error(`Stripe subscription ${stripeSubscriptionId} has no items.`)
+  if (!item) throw new Error(`Stripe subscription ${subscriptionId} has no items.`)
 
   return {
     type: "subscription_update_confirm",
     subscription_update_confirm: {
-      subscription: stripeSubscriptionId,
+      subscription: subscriptionId,
       items: [{ id: item.id, price: await readPriceIdForInterval(interval), quantity: 1 }],
     },
   }

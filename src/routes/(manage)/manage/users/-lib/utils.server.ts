@@ -3,12 +3,19 @@ import type { ManagedUserSubscription, SubscriptionPlan } from "@/types/user"
 
 /** The price ids are server-only config, so the plan is resolved before it reaches the table. */
 export function toSubscriptionPlan(
-  stripePriceIds: (string | null)[],
-  { monthlyPriceId, annualPriceId }: IntegrationSettings["billing"],
+  priceIds: (string | null)[],
+  {
+    monthlyPriceId,
+    annualPriceId,
+    paddleMonthlyPriceId,
+    paddleAnnualPriceId,
+  }: IntegrationSettings["billing"],
 ): SubscriptionPlan {
-  if (!stripePriceIds.length) return "free"
-  if (annualPriceId && stripePriceIds.includes(annualPriceId)) return "yearly"
-  if (monthlyPriceId && stripePriceIds.includes(monthlyPriceId)) return "monthly"
+  if (!priceIds.length) return "free"
+  if ([annualPriceId, paddleAnnualPriceId].some((id) => id && priceIds.includes(id)))
+    return "yearly"
+  if ([monthlyPriceId, paddleMonthlyPriceId].some((id) => id && priceIds.includes(id)))
+    return "monthly"
   return "pro"
 }
 
@@ -17,13 +24,19 @@ export function toSubscriptionPlan(
  * meanwhile, so it's only "canceling" when every live one is — and the link goes to one that renews.
  */
 export function toSubscriptionSummary(
-  subscriptions: { stripeSubscriptionId: string; status: string; cancelAtPeriodEnd: boolean }[],
+  subscriptions: {
+    provider: ManagedUserSubscription["provider"]
+    subscriptionId: string
+    status: string
+    cancelAtPeriodEnd: boolean
+  }[],
   paymentFailed: boolean,
 ): ManagedUserSubscription | null {
   if (!subscriptions.length) return null
   const renewing = subscriptions.find((subscription) => !subscription.cancelAtPeriodEnd)
   return {
-    stripeSubscriptionId: (renewing ?? subscriptions[0]).stripeSubscriptionId,
+    provider: (renewing ?? subscriptions[0]).provider,
+    subscriptionId: (renewing ?? subscriptions[0]).subscriptionId,
     trialing: subscriptions.some((subscription) => subscription.status === "trialing"),
     canceling: !renewing,
     paymentFailed,

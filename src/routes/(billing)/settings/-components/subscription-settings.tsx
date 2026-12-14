@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router"
 
 import { Button } from "@/components/ui/button"
 import { useSiteConfig } from "@/lib/hooks"
-import type { SubscriptionInterval } from "@/types/subscription"
+import type { BillingProvider, SubscriptionInterval } from "@/types/subscription"
 
 import {
   formatSubscriptionPrice,
@@ -12,6 +12,9 @@ import {
 } from "../../-lib/utils"
 
 export function SubscriptionSettings({
+  provider,
+  otherSubscriptions,
+  canSwitch,
   isSubscribed,
   isTrialing,
   interval,
@@ -20,6 +23,9 @@ export function SubscriptionSettings({
   currentPeriodEnd,
   cancelAtPeriodEnd,
 }: {
+  provider: BillingProvider | null
+  otherSubscriptions: { id: number; provider: BillingProvider; status: string }[]
+  canSwitch: boolean
   isSubscribed: boolean
   isTrialing: boolean
   interval: SubscriptionInterval | null
@@ -37,7 +43,7 @@ export function SubscriptionSettings({
   const price = formatSubscriptionPrice({ amount, currency })
   // Nothing to offer a subscriber on a price we no longer sell, or one already on their way out —
   // they need the portal itself to resume before a switch would mean anything.
-  const switchTo = cancelAtPeriodEnd ? null : interval === "month" ? "year" : "month"
+  const switchTo = !canSwitch || cancelAtPeriodEnd ? null : interval === "month" ? "year" : "month"
 
   return (
     <section className="flex flex-col gap-3">
@@ -62,7 +68,9 @@ export function SubscriptionSettings({
             </Button>
           )}
           <Button onClick={() => openBillingPortal()} disabled={!!pendingFlow} variant="outline">
-            {pendingFlow === "manage" ? "Opening..." : "Manage billing"}
+            {pendingFlow === "manage"
+              ? "Opening..."
+              : `Manage or cancel with ${provider === "paddle" ? "Paddle" : "Stripe"}`}
           </Button>
         </>
       ) : (
@@ -74,6 +82,17 @@ export function SubscriptionSettings({
         </>
       )}
 
+      {otherSubscriptions.map((row) => (
+        <Button
+          key={row.id}
+          variant="outline"
+          disabled={!!pendingFlow}
+          onClick={() => openBillingPortal(undefined, row.id)}
+        >
+          Manage {row.provider === "paddle" ? "Paddle" : "Stripe"} subscription (
+          {row.status.replaceAll("_", " ")})
+        </Button>
+      ))}
       {error && <p className="text-sm text-destructive">{error}</p>}
     </section>
   )

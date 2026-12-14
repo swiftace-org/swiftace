@@ -5,17 +5,14 @@ import { createOrRestoreCourseEnrollment } from "@/lib/db.server"
 import { authMiddleware, integrationMiddleware } from "@/lib/utils"
 import { readCourseForViewer } from "@/lib/utils.server"
 
+import { syncPaddleTransaction } from "../../-lib/paddle.server"
 import {
   getStripeClient,
   isActiveSubscriptionStatus,
   syncStripeSubscription,
 } from "../../-lib/utils.server"
 
-/**
- * Reconciles the browser's return from Stripe Checkout. A loader that writes, deliberately:
- * the webhook is authoritative but asynchronous, and waiting on it would park every new
- * subscriber on a spinner. Both paths funnel into the idempotent `syncStripeSubscription`.
- */
+/** Reconcile the return and webhook independently so either can arrive first. */
 export const loadCheckoutCompletion = createServerFn({ method: "GET" })
   .middleware([integrationMiddleware("billing"), authMiddleware])
   .validator((data: { sessionId: string }) => data)
@@ -26,6 +23,22 @@ export const loadCheckoutCompletion = createServerFn({ method: "GET" })
     }): Promise<{ isSubscribed: boolean; courseSlug: string | null; enrolled: boolean }> => {
       const { account } = context
       const pending = { isSubscribed: false, courseSlug: null, enrolled: false }
+
+      if (typeof data.sessionId !== "string") return pending
+      if (data.sessionId.startsWith("txn_")) {
+        try {
+          const result = await syncPaddleTransaction(data.sessionId, account.id)
+          if (!result || !isActiveSubscriptionStatus(result.status)) return pending
+          const { courseSlug } = result
+          return {
+            isSubscribed: true,
+            courseSlug,
+            enrolled: !!courseSlug && (await enrollAfterCheckout(courseSlug, account.id)),
+          }
+        } catch {
+          return pending
+        }
+      }
 
       let session
       try {

@@ -18,11 +18,11 @@ export const Route = createFileRoute("/(billing)/pricing/")({
     courseSlug: typeof search.courseSlug === "string" ? search.courseSlug : undefined,
   }),
   loader: () => loadPricingPageData(),
-  head: ({ match }) => {
+  head: ({ match, loaderData }) => {
     const { pricing } = match.context.siteConfig
     return toPageHead(match.context.siteConfig, {
       title: "Pricing",
-      description: pricing.trialEnabled
+      description: loaderData?.trialEligible
         ? `${pricing.subtitle} Try it free for ${pricing.trialDays} days.`
         : pricing.subtitle,
       path: "/pricing",
@@ -33,8 +33,15 @@ export const Route = createFileRoute("/(billing)/pricing/")({
 })
 
 function PricingPage() {
-  const { freePlan, monthlyPlan, yearlyPlan, isSubscribed, currentInterval, trialEligible } =
-    Route.useLoaderData()
+  const {
+    freePlan,
+    monthlyPlan,
+    yearlyPlan,
+    isSubscribed,
+    currentInterval,
+    canSwitch,
+    trialEligible,
+  } = Route.useLoaderData()
   const { account } = Route.useRouteContext()
   const { courseSlug } = Route.useSearch()
   const { pricing } = useSiteConfig()
@@ -71,6 +78,7 @@ function PricingPage() {
               <PricingPlanAction
                 account={account}
                 interval="year"
+                canSwitch={canSwitch}
                 currentInterval={currentInterval}
                 isSubscribed={isSubscribed}
                 trialEligible={trialEligible}
@@ -88,6 +96,7 @@ function PricingPage() {
               <PricingPlanAction
                 account={account}
                 interval="month"
+                canSwitch={canSwitch}
                 currentInterval={currentInterval}
                 isSubscribed={isSubscribed}
                 trialEligible={trialEligible}

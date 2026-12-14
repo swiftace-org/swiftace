@@ -1,12 +1,11 @@
 import Stripe from "stripe"
 
 import TrialStartedEmail from "@/emails/trial-started-email"
-import { ACTIVE_SUBSCRIPTION_STATUSES, PENDING_SUBSCRIPTION_STATUSES } from "@/lib/config"
+import { ACTIVE_SUBSCRIPTION_STATUSES } from "@/lib/config"
 import {
   readAccountByEmail,
   readAccountByEmailCaseInsensitive,
   readAccountById,
-  readActiveSubscriptionByAccountId,
 } from "@/lib/db.server"
 import { runInTransaction, type Transaction } from "@/lib/schema.server"
 import { normalizeEmail } from "@/lib/utils"
@@ -17,15 +16,15 @@ import {
   requireIntegrationSetting,
   sendSesEmail,
 } from "@/lib/utils.server"
-import type { PricingPlan, SubscriptionInterval } from "@/types/subscription"
+import type { BillingProvider, PricingPlan, SubscriptionInterval } from "@/types/subscription"
 
+import { reconcileSubscriptionAccess } from "./access.server"
 import {
   createOrUpdateAccountSubscription,
-  lockStripeSubscription,
+  lockSubscription,
   readSubscriptionByStripeCustomerId,
-  restoreLapsedCourseEnrollments,
-  softDeleteLapsedCourseEnrollments,
 } from "./db.server"
+import { readPaddlePrice } from "./paddle.server"
 import { formatSubscriptionPrice, toIntervalPlanName, toSubscriptionPlanName } from "./utils"
 
 let stripeClient: { secretKey: string; client: Stripe } | undefined
@@ -77,18 +76,19 @@ export async function readIntervalForPriceId(
 ): Promise<SubscriptionInterval | null> {
   if (!priceId) return null
   const { billing } = (await getSiteConfig()).integrations
-  if (priceId === billing.monthlyPriceId) return "month"
-  if (priceId === billing.annualPriceId) return "year"
+  if (priceId === billing.monthlyPriceId || priceId === billing.paddleMonthlyPriceId) return "month"
+  if (priceId === billing.annualPriceId || priceId === billing.paddleAnnualPriceId) return "year"
   return null
 }
 
-/**
- * Both paid cards on the pricing page, with amounts read from Stripe but cached per price id —
- * one call per process, not per render. A failure degrades to a null amount and hides that
- * card's price rather than failing the whole page.
- */
-export async function readSubscriptionPlans(): Promise<Record<SubscriptionInterval, PricingPlan>> {
-  const { pricing } = await getSiteConfig()
+/** A failed price lookup hides the amount while leaving the other plans available. */
+export async function readSubscriptionPlans(
+  provider?: BillingProvider,
+): Promise<Record<SubscriptionInterval, PricingPlan>> {
+  const {
+    pricing,
+    integrations: { billing },
+  } = await getSiteConfig()
 
   async function readPlan(interval: SubscriptionInterval): Promise<PricingPlan> {
     const plan = {
@@ -98,6 +98,8 @@ export async function readSubscriptionPlans(): Promise<Record<SubscriptionInterv
     }
 
     try {
+      if ((provider ?? billing.provider) === "paddle")
+        return { ...plan, interval, ...(await readPaddlePrice(billing, interval)) }
       const price = await readStripePrice(await readPriceIdForInterval(interval))
       return {
         ...plan,
@@ -107,7 +109,7 @@ export async function readSubscriptionPlans(): Promise<Record<SubscriptionInterv
         interval,
       }
     } catch (error) {
-      console.error(`Failed to read the ${interval}ly subscription price from Stripe.`, error)
+      console.error(`Failed to read the ${interval}ly subscription price.`, error)
       return { ...plan, amount: null, currency: null, interval }
     }
   }
@@ -116,14 +118,9 @@ export async function readSubscriptionPlans(): Promise<Record<SubscriptionInterv
   return { month, year }
 }
 
-/** Whether a Stripe status is one of the two that grant access. */
+/** Whether a status is one of the two that grant access. */
 export function isActiveSubscriptionStatus(status: string): boolean {
   return ACTIVE_SUBSCRIPTION_STATUSES.includes(status)
-}
-
-/** Whether a Stripe status means "hasn't started yet" rather than "has lapsed". */
-export function isPendingSubscriptionStatus(status: string): boolean {
-  return PENDING_SUBSCRIPTION_STATUSES.includes(status)
 }
 
 /**
@@ -161,7 +158,7 @@ export async function syncStripeSubscription(
 ): Promise<{ accountId: number | null; subscription: Stripe.Subscription }> {
   const stripe = await getStripeClient()
   const result = await runInTransaction(async (tx) => {
-    await lockStripeSubscription(subscriptionId, tx)
+    await lockSubscription(subscriptionId, tx)
     const subscription = await stripe.subscriptions.retrieve(subscriptionId)
 
     const resolvedAccountId = await resolveSubscriptionAccountId(subscription, tx)
@@ -180,10 +177,11 @@ export async function syncStripeSubscription(
     // or we'd revoke one account's enrollments over another account's subscription.
     const { accountId, created } = await createOrUpdateAccountSubscription(
       {
+        provider: "stripe",
         accountId: resolvedAccountId,
-        stripeCustomerId: toStripeId(subscription.customer),
-        stripeSubscriptionId: subscription.id,
-        stripePriceId: subscription.items.data[0]?.price.id ?? null,
+        customerId: toStripeId(subscription.customer),
+        subscriptionId: subscription.id,
+        priceId: subscription.items.data[0]?.price.id ?? null,
         status: subscription.status,
         currentPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : null,
         cancelAtPeriodEnd: isCancelScheduled(subscription),
@@ -199,26 +197,7 @@ export async function syncStripeSubscription(
       )
     }
 
-    // Deliberately re-asked of the account rather than read off `subscription.status`: an
-    // account can hold two subscriptions at once, because cancelling leaves the old one
-    // `active` until its period ends and they can subscribe again in the meantime. When the
-    // old one finally reports `deleted`, its status says "no access" while the account is
-    // very much still paying — trusting it would revoke a live subscriber's enrollments.
-    const hasAccess = !!(await readActiveSubscriptionByAccountId(accountId, tx))
-
-    if (hasAccess) {
-      const restored = await restoreLapsedCourseEnrollments(accountId, tx)
-      if (restored) console.info(`Restored ${restored} enrollment(s) for account ${accountId}.`)
-      return recorded
-    }
-
-    // No access, but an `incomplete` subscription is one that never granted any — the card
-    // is still awaiting SCA, or was declined. Revoking here would punish a failed *attempt*
-    // to subscribe. A real lapse arrives later under its own status.
-    if (isPendingSubscriptionStatus(subscription.status)) return recorded
-
-    const revoked = await softDeleteLapsedCourseEnrollments(accountId, tx)
-    if (revoked) console.info(`Revoked ${revoked} enrollment(s) for account ${accountId}.`)
+    await reconcileSubscriptionAccess(accountId, subscription.status, tx)
     return recorded
   })
 
