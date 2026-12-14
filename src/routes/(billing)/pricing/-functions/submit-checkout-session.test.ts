@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
     }) => Promise<{ url: string } | { error: string }>
   >(),
   createCheckout: vi.fn(),
+  createPaddle: vi.fn(),
   readHasActiveSubscription: vi.fn(),
   readLatestSubscription: vi.fn(),
   getSiteConfig: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock("@/lib/utils.server", () => ({
   getSiteUrl: () => "https://academy.example",
   readHasActiveSubscription: mocks.readHasActiveSubscription,
 }))
+vi.mock("../../-lib/paddle.server", () => ({ createPaddleSession: mocks.createPaddle }))
 vi.mock("../../-lib/db.server", () => ({
   readLatestSubscriptionByAccountId: mocks.readLatestSubscription,
 }))
@@ -50,7 +52,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.readHasActiveSubscription.mockResolvedValue(false)
   mocks.readLatestSubscription.mockResolvedValue(null)
-  mocks.getSiteConfig.mockResolvedValue({ pricing: { trialEnabled: true, trialDays: 7 } })
+  mocks.getSiteConfig.mockResolvedValue({
+    integrations: { billing: { provider: "stripe" } },
+    pricing: { trialEnabled: true, trialDays: 7 },
+  })
   mocks.createCheckout.mockResolvedValue({ url: "https://checkout.stripe.com/test-session" })
 })
 
@@ -97,7 +102,7 @@ describe("subscription trial checkout", () => {
   it.each(["canceled", "past_due", "incomplete_expired"])(
     "does not offer a second trial after a %s subscription",
     async (status) => {
-      mocks.readLatestSubscription.mockResolvedValue({ stripeCustomerId: "cus_returning", status })
+      mocks.readLatestSubscription.mockResolvedValue({ customerId: "cus_returning", status })
 
       await mocks.run({ data: { interval: "year" }, context: { account } })
 
@@ -112,7 +117,10 @@ describe("subscription trial checkout", () => {
   )
 
   it("goes straight to a paid subscription while the trial is switched off", async () => {
-    mocks.getSiteConfig.mockResolvedValue({ pricing: { trialEnabled: false, trialDays: 7 } })
+    mocks.getSiteConfig.mockResolvedValue({
+      integrations: { billing: { provider: "stripe" } },
+      pricing: { trialEnabled: false, trialDays: 7 },
+    })
 
     await mocks.run({ data: { interval: "month" }, context: { account } })
 
@@ -125,7 +133,10 @@ describe("subscription trial checkout", () => {
   })
 
   it("gives the trial length set in the config", async () => {
-    mocks.getSiteConfig.mockResolvedValue({ pricing: { trialEnabled: true, trialDays: 14 } })
+    mocks.getSiteConfig.mockResolvedValue({
+      integrations: { billing: { provider: "stripe" } },
+      pricing: { trialEnabled: true, trialDays: 14 },
+    })
 
     await mocks.run({ data: { interval: "year" }, context: { account } })
 
@@ -144,4 +155,28 @@ describe("subscription trial checkout", () => {
     expect(result).toEqual({ error: "You already have an active subscription." })
     expect(mocks.createCheckout).not.toHaveBeenCalled()
   })
+})
+
+it("opens Paddle without Stripe credentials", async () => {
+  const billing = { provider: "paddle" }
+  mocks.getSiteConfig.mockResolvedValue({ integrations: { billing }, pricing: {} })
+  mocks.createPaddle.mockResolvedValue({ transactionId: "txn_123", token: "test_example" })
+  expect(
+    await mocks.run({ data: { interval: "month", courseSlug: "python" }, context: { account } }),
+  ).toEqual({ paddle: { transactionId: "txn_123", token: "test_example" } })
+  expect(mocks.createPaddle).toHaveBeenCalledWith(billing, account.id, "month", "python")
+  expect(mocks.createCheckout).not.toHaveBeenCalled()
+})
+it("does not reuse a Paddle customer or give a second trial in Stripe", async () => {
+  mocks.readLatestSubscription
+    .mockResolvedValueOnce({ provider: "paddle", customerId: "ctm_example" })
+    .mockResolvedValueOnce(null)
+  await mocks.run({ data: { interval: "year" }, context: { account } })
+  expect(mocks.createCheckout).toHaveBeenCalledWith(
+    expect.objectContaining({
+      customer_email: account.email,
+      subscription_data: { metadata: { accountId: "42" } },
+    }),
+  )
+  expect(mocks.createCheckout.mock.calls[0]?.[0]).not.toHaveProperty("customer")
 })

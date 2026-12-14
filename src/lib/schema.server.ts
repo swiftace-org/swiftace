@@ -20,6 +20,7 @@ import {
 import { Pool } from "pg"
 
 import { DATABASE_URL } from "@/lib/config.server"
+import type { BillingProvider } from "@/types/subscription"
 
 type DrizzleDb = ReturnType<typeof drizzle>
 
@@ -661,7 +662,15 @@ export const coursePayments = pgTable(
   }),
 )
 
-/** One row per Stripe subscription rather than per account, so a resubscribe keeps the history. */
+export const paddleCheckouts = pgTable("paddle_checkouts", {
+  transactionId: text("transaction_id").primaryKey(),
+  accountId: bigint("account_id", { mode: "number" })
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  priceId: text("price_id").notNull(),
+  courseSlug: text("course_slug"),
+  createdAt: createdAt(),
+})
 export const accountSubscriptions = pgTable(
   "account_subscriptions",
   {
@@ -671,9 +680,11 @@ export const accountSubscriptions = pgTable(
     accountId: bigint("account_id", { mode: "number" })
       .notNull()
       .references(() => accounts.id),
-    stripeCustomerId: text("stripe_customer_id").notNull(),
-    stripeSubscriptionId: text("stripe_subscription_id").notNull(),
-    stripePriceId: text("stripe_price_id"),
+    provider: text("provider").$type<BillingProvider>().default("stripe").notNull(),
+    // Keep the original SQL column names for existing installations.
+    customerId: text("stripe_customer_id").notNull(),
+    subscriptionId: text("stripe_subscription_id").notNull(),
+    priceId: text("stripe_price_id"),
     status: text("status").notNull(),
     currentPeriodEnd: timestamp("current_period_end"),
     cancelAtPeriodEnd: boolean("cancel_at_period_end").default(false).notNull(),
@@ -681,12 +692,11 @@ export const accountSubscriptions = pgTable(
   (table) => ({
     createdAtIdx: index("ix_account_subscriptions_created_at").on(table.createdAt),
     accountIdx: index("ix_account_subscriptions_account_id").on(table.accountId),
-    stripeCustomerIdx: index("ix_account_subscriptions_stripe_customer_id").on(
-      table.stripeCustomerId,
-    ),
+    customerIdx: index("ix_account_subscriptions_stripe_customer_id").on(table.customerId),
     statusIdx: index("ix_account_subscriptions_status").on(table.status),
-    stripeSubscriptionUnique: unique("account_subscriptions_stripe_subscription_id_key").on(
-      table.stripeSubscriptionId,
+    subscriptionUnique: unique("account_subscriptions_provider_subscription_key").on(
+      table.provider,
+      table.subscriptionId,
     ),
   }),
 )

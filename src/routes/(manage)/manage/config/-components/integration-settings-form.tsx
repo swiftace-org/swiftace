@@ -113,45 +113,102 @@ export function IntegrationSettingsForm({
                   <FieldDescription>{describe(origin)}</FieldDescription>
                 </FieldContent>
               </Field>
-              {(integration !== "notebookPreview" || current.enabled) && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {Object.entries(fields as Record<string, IntegrationFieldDetail>).map(
-                    ([key, field]) =>
-                      integration === "aiEvaluation" && key === "model" ? (
-                        <Field key={key}>
-                          <FieldLabel htmlFor={`${id}-model`}>{field.label}</FieldLabel>
-                          <Select
-                            value={values.aiEvaluation.model}
-                            onValueChange={(model) => {
-                              if (model) updateIntegration(integration, { model })
-                            }}
-                          >
-                            <SelectTrigger id={`${id}-model`} className="w-full">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {[...new Set([...evaluationModels, values.aiEvaluation.model])]
-                                .filter(Boolean)
-                                .map((model) => (
-                                  <SelectItem key={model} value={model}>
-                                    {model}
-                                  </SelectItem>
-                                ))}
-                            </SelectContent>
-                          </Select>
-                        </Field>
-                      ) : (
-                        <IntegrationField
-                          key={key}
-                          id={`${id}-${key}`}
-                          field={field}
-                          value={String(current[key] ?? "")}
-                          isSaved={savedSecrets.includes(`${integration}.${key}`)}
-                          onChange={(value) => updateIntegration(integration, { [key]: value })}
-                        />
-                      ),
-                  )}
-                </div>
+              {integration === "billing" ? (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor={id + "-provider"}>Checkout provider</FieldLabel>
+                    <Select
+                      value={values.billing.provider}
+                      onValueChange={(provider) => {
+                        if (provider) updateIntegration("billing", { provider })
+                      }}
+                      items={{ stripe: "Stripe", paddle: "Paddle" }}
+                    >
+                      <SelectTrigger id={id + "-provider"} className="w-full sm:w-1/2">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="stripe">Stripe</SelectItem>
+                        <SelectItem value="paddle">Paddle</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  {(["stripe", "paddle"] as const).map((provider) => (
+                    <fieldset
+                      key={provider}
+                      disabled={provider !== current.provider}
+                      className="flex min-w-0 flex-col gap-3 disabled:opacity-60"
+                    >
+                      <legend className="mb-1 text-sm font-medium">
+                        {provider === "stripe" ? "Stripe" : "Paddle"}
+                      </legend>
+                      <FieldDescription className="break-words">
+                        Webhook: {origin}/api/{provider}/webhook
+                        {provider === "paddle" &&
+                          ". Subscribe to subscription.* and transaction.completed. Set a default payment link in Paddle. Use a test_ client token for sandbox. Trials are set on Paddle prices."}
+                      </FieldDescription>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {Object.entries(fields)
+                          .filter(
+                            ([key]) =>
+                              key !== "provider" &&
+                              key.startsWith("paddle") === (provider === "paddle"),
+                          )
+                          .map(([key, field]) => (
+                            <IntegrationField
+                              key={key}
+                              id={id + "-" + key}
+                              field={field}
+                              value={String(current[key] ?? "")}
+                              isSaved={savedSecrets.includes("billing." + key)}
+                              onChange={(value) => updateIntegration("billing", { [key]: value })}
+                            />
+                          ))}
+                      </div>
+                    </fieldset>
+                  ))}
+                </>
+              ) : (
+                (integration !== "notebookPreview" || current.enabled) && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {Object.entries(fields as Record<string, IntegrationFieldDetail>).map(
+                      ([key, field]) =>
+                        integration === "aiEvaluation" && key === "model" ? (
+                          <Field key={key}>
+                            <FieldLabel htmlFor={`${id}-model`}>{field.label}</FieldLabel>
+                            <Select
+                              value={values.aiEvaluation.model}
+                              onValueChange={(model) => {
+                                if (model) updateIntegration(integration, { model })
+                              }}
+                            >
+                              <SelectTrigger id={`${id}-model`} className="w-full">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {[...new Set([...evaluationModels, values.aiEvaluation.model])]
+                                  .filter(Boolean)
+                                  .map((model) => (
+                                    <SelectItem key={model} value={model}>
+                                      {model}
+                                    </SelectItem>
+                                  ))}
+                              </SelectContent>
+                            </Select>
+                          </Field>
+                        ) : (
+                          <IntegrationField
+                            key={key}
+                            id={`${id}-${key}`}
+                            field={field}
+                            value={String(current[key] ?? "")}
+                            isSaved={savedSecrets.includes(`${integration}.${key}`)}
+                            onChange={(value) => updateIntegration(integration, { [key]: value })}
+                          />
+                        ),
+                    )}
+                  </div>
+                )
               )}
             </div>
           )

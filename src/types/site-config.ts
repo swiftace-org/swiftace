@@ -1,4 +1,5 @@
 import type { AiTutorSettings, PublicAiTutorSettings } from "@/types/ai-tutor"
+import type { BillingProvider } from "@/types/subscription"
 import type { UpdateSettings } from "@/types/updates"
 
 /**
@@ -89,7 +90,7 @@ export type HomeSettings = {
 
 export type HeroStat = { value: string; label: string }
 
-/** The pricing page's copy. Prices come from Stripe, so they're not here. */
+/** The pricing page's copy. Prices come from the billing provider, so they're not here. */
 export type PricingSettings = {
   /** The paid plan's full name; blank means the site name followed by "Pro". */
   planName: string
@@ -141,6 +142,12 @@ export type IntegrationSettings = {
   githubLogin: { enabled: boolean; clientId: string; clientSecret: string }
   billing: {
     enabled: boolean
+    provider: BillingProvider
+    paddleApiKey: string
+    paddleClientToken: string
+    paddleWebhookSecret: string
+    paddleMonthlyPriceId: string
+    paddleAnnualPriceId: string
     stripeSecretKey: string
     stripeWebhookSecret: string
     /** The two recurring prices learners can subscribe to, both on the same Stripe product. */

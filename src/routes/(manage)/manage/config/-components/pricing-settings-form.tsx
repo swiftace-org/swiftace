@@ -98,7 +98,7 @@ export function PricingSettingsForm({ settings }: { settings: PricingSettings })
       <FieldGroup className="gap-8">
         <p className="text-sm text-muted-foreground">
           The words on the pricing page and the plan&apos;s name everywhere else. Prices come from
-          the Stripe prices on the Integrations tab.
+          the provider’s prices on the Integrations tab.
         </p>
         <FieldSet className="gap-5">
           <FieldLegend>Paid plan</FieldLegend>
@@ -133,7 +133,7 @@ export function PricingSettingsForm({ settings }: { settings: PricingSettings })
           />
         </FieldSet>
         <FieldSet className="gap-5">
-          <FieldLegend>Free trial</FieldLegend>
+          <FieldLegend>Free trial (Stripe)</FieldLegend>
           <Field orientation="horizontal">
             <Switch
               id="config-pricing-trial-enabled"

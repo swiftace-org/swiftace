@@ -1,4 +1,5 @@
 import { Link, createFileRoute, redirect, useRouter, useRouterState } from "@tanstack/react-router"
+import { useEffect, useState } from "react"
 
 import { Navbar } from "@/components/navbar"
 import { Button } from "@/components/ui/button"
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/(billing)/pricing/subscribe")({
       return { error: toSubmitErrorMessage(error, "Could not open checkout. Please try again.") }
     }
 
-    if ("error" in result) return result
+    if ("error" in result || "paddle" in result) return result
     throw redirect({ href: result.url, reloadDocument: true })
   },
   preloadStaleTime: 0,
@@ -50,7 +51,44 @@ export const Route = createFileRoute("/(billing)/pricing/subscribe")({
 
 function SubscribePage() {
   const { account } = Route.useRouteContext()
-  const { error } = Route.useLoaderData()
+  const result = Route.useLoaderData()
+  const paddle = "paddle" in result ? result.paddle : undefined
+  const [failed, setFailed] = useState(false)
+  const error = "error" in result ? result.error : undefined
+  useEffect(() => {
+    if (!paddle || !account) return
+    let active = true
+    async function openCheckout() {
+      if (!paddle || !account) return
+      const { initializePaddle } = await import("@paddle/paddle-js")
+      if (!active) return
+      const client = await initializePaddle({
+        environment: paddle.token.startsWith("test_") ? "sandbox" : "production",
+        token: paddle.token,
+        eventCallback: (event) => {
+          if (active && (event.name === "checkout.closed" || event.name === "checkout.error"))
+            setFailed(true)
+        },
+      })
+      if (!client) throw new Error("Paddle unavailable")
+      if (active)
+        client.Checkout.open({
+          transactionId: paddle.transactionId,
+          customer: { email: account.email },
+          settings: {
+            allowLogout: false,
+            successUrl:
+              window.location.origin + "/pricing/complete?session_id=" + paddle.transactionId,
+          },
+        })
+    }
+    void openCheckout().catch(() => {
+      if (active) setFailed(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [paddle, account])
   const { courseSlug } = Route.useSearch()
   const router = useRouter()
   const isLoading = useRouterState({ select: (state) => state.isLoading })
@@ -59,12 +97,22 @@ function SubscribePage() {
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <Navbar account={account} />
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center gap-4 px-4 py-16 text-center">
-        <h1 className="text-2xl font-semibold">We couldn’t open checkout</h1>
+        <h1 className="text-2xl font-semibold">
+          {paddle ? (failed ? "Checkout closed" : "Paddle checkout") : "We couldn’t open checkout"}
+        </h1>
         <p role="alert" className="text-muted-foreground">
-          {error ?? "Please try again to continue with your selected plan."}
+          {paddle && !failed
+            ? "Complete your subscription in the checkout window."
+            : (error ?? "Please try again to continue with your selected plan.")}
         </p>
         <div className="flex gap-3 pt-2">
-          <Button onClick={() => void router.invalidate()} disabled={isLoading}>
+          <Button
+            onClick={() => {
+              setFailed(false)
+              void router.invalidate()
+            }}
+            disabled={isLoading || (!!paddle && !failed)}
+          >
             {isLoading ? "Opening checkout..." : "Try again"}
           </Button>
           <Button

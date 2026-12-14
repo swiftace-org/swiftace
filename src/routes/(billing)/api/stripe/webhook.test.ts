@@ -140,7 +140,7 @@ describe.skipIf(!DATABASE_URL && !process.env.CI)(
       const [subscription] = await schema.db
         .select({ status: schema.accountSubscriptions.status })
         .from(schema.accountSubscriptions)
-        .where(eq(schema.accountSubscriptions.stripeSubscriptionId, id))
+        .where(eq(schema.accountSubscriptions.subscriptionId, id))
       const [enrollment] = await schema.db
         .select({ deleted: schema.courseEnrollments.deleted })
         .from(schema.courseEnrollments)

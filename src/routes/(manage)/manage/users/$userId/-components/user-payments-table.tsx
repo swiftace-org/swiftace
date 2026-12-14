@@ -64,20 +64,25 @@ const columns: UserDetailColumn<ManagedUserPayment>[] = [
     ),
   },
   {
-    id: "stripe",
-    header: "Stripe",
-    cell: ({ row }) => (
-      <BlueLink
-        external
-        href={`${STRIPE_DASHBOARD_URL}/${row.original.kind === "course" ? "payments" : "subscriptions"}/${row.original.stripeId}`}
-        target="_blank"
-        rel="noreferrer"
-        className="gap-1 font-mono text-xs"
-      >
-        {row.original.stripeId.slice(0, 14)}…
-        <ExternalLink className="size-3" />
-      </BlueLink>
-    ),
+    id: "provider",
+    header: "Provider",
+    cell: ({ row }) =>
+      row.original.provider === "paddle" ? (
+        <span className="text-xs" title={row.original.paymentId}>
+          Paddle · {row.original.paymentId.slice(0, 14)}…
+        </span>
+      ) : (
+        <BlueLink
+          external
+          href={`${STRIPE_DASHBOARD_URL}/${row.original.kind === "course" ? "payments" : "subscriptions"}/${row.original.paymentId}`}
+          target="_blank"
+          rel="noreferrer"
+          className="gap-1 font-mono text-xs"
+        >
+          {row.original.paymentId.slice(0, 14)}…
+          <ExternalLink className="size-3" />
+        </BlueLink>
+      ),
   },
 ]
 
@@ -86,7 +91,7 @@ export function UserPaymentsTable({ payments }: { payments: ManagedUserPayment[]
     <UserDetailTable
       data={payments}
       columns={columns}
-      getRowId={(payment) => payment.stripeId}
+      getRowId={(payment) => payment.provider + payment.paymentId}
       emptyMessage="No payments or subscriptions."
     />
   )

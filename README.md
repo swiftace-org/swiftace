@@ -1,7 +1,7 @@
 # SwiftAce
 
 An open-source course platform: courses of video lessons, Jupyter notebooks, quizzes and graded
-assignments, with certificates, an AI tutor and optional Stripe subscriptions. It ships as a single
+assignments, with certificates, an AI tutor and optional Stripe or Paddle subscriptions. It ships as a single
 binary that serves the site and its notebook preview, with its data in Postgres.
 
 Everything specific to a site (its name, images, copy, legal pages and integrations) is set by an
@@ -93,7 +93,7 @@ The binary reads its bootstrap settings from the environment; it never reads a `
 | `HOST`                              | The address both listen on (every address)                                      |
 
 The rest (SES email, S3-compatible object storage, rich Jupyter output previews, login providers,
-Stripe, Turnstile, PostHog, OpenAI for the AI tutor, branding, pricing
+Stripe or Paddle, Turnstile, PostHog, OpenAI for the AI tutor, branding, pricing
 copy, legal pages) is set at `/manage/config` and kept in the `site_config` table, so changing it
 needs no restart. Secrets are write-only there and never sent to the browser.
 
@@ -131,6 +131,22 @@ out, while changing the hash key invalidates pending sign-in codes and links.
 Behind a reverse proxy, the site's address must be a concrete hostname, like `example.com {
 reverse_proxy 127.0.0.1:4000 }` in Caddy. Sign-in links are built from the request's `Host`
 header, so a proxy that forwards any host would let a forged one put a live link in a real email.
+
+## Subscription billing
+
+Under **Manage → Config → Integrations → Billing**, choose Stripe or Paddle for new checkouts.
+Switching keeps the other provider’s credentials and price IDs. Leave both webhook destinations
+active while you have subscribers on both platforms. Learners manage or cancel their existing
+subscriptions from Settings through the original provider.
+
+For Paddle Billing, create one monthly and one annual recurring price, set the default payment
+link in Paddle, and register `/api/paddle/webhook` on your site for `transaction.completed` and
+all subscription events. Enter the destination signing secret, both price IDs, the API key and
+a matching client-side token. The API key needs read access to prices, subscriptions and
+customers, read/write access to transactions, and permission to create customer portal sessions.
+Only the client-side token goes to Paddle.js. Use sandbox credentials and sandbox price IDs
+together. Paddle trials follow each price’s trial period. The first-subscription trial switch
+in Pricing applies to Stripe.
 
 ## Notebook preview
 

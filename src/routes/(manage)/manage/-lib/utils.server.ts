@@ -31,7 +31,7 @@ export function toMetricsPeriodStarts(now: Date): Record<MetricsPeriod, Date> {
 export function toSubscriptionCounts(
   subscriptions: SubscriptionForMetrics[],
   starts: PeriodStarts,
-  annualPriceId: string,
+  annualPriceIds: string[],
 ): Record<"newSubscriptions" | "renewals" | "cancellations", PeriodCounts> {
   const counts = {
     newSubscriptions: emptyPeriodCounts(),
@@ -41,7 +41,7 @@ export function toSubscriptionCounts(
 
   for (const subscription of subscriptions) {
     if (PENDING_SUBSCRIPTION_STATUSES.includes(subscription.status)) continue
-    const renewedAt = toLatestRenewal(subscription, annualPriceId)
+    const renewedAt = toLatestRenewal(subscription, annualPriceIds)
     const isCanceled = subscription.status === "canceled" || subscription.cancelAtPeriodEnd
 
     for (const period of METRICS_PERIODS) {
@@ -57,11 +57,14 @@ export function toSubscriptionCounts(
 /** A day of slack, since Stripe stamps the first period a few seconds before the row exists. */
 const FIRST_PERIOD_TOLERANCE_MS = DAY_MS
 
-function toLatestRenewal(subscription: SubscriptionForMetrics, annualPriceId: string): Date | null {
+function toLatestRenewal(
+  subscription: SubscriptionForMetrics,
+  annualPriceIds: string[],
+): Date | null {
   if (!subscription.currentPeriodEnd) return null
 
   const periodStart = new Date(subscription.currentPeriodEnd)
-  if (annualPriceId && subscription.stripePriceId === annualPriceId) {
+  if (subscription.priceId && annualPriceIds.includes(subscription.priceId)) {
     periodStart.setUTCFullYear(periodStart.getUTCFullYear() - 1)
   } else {
     periodStart.setUTCMonth(periodStart.getUTCMonth() - 1)

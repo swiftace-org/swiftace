@@ -7,7 +7,7 @@ import { submitBillingPortalSession } from "../-functions/submit-billing-portal-
 
 /**
  * The one paid plan's full name, as set in `/manage/config` or else named after the site. Its
- * price lives in Stripe rather than here — the pricing page reads it through `readSubscriptionPlans`.
+ * price lives with the provider rather than here — the pricing page reads it through `readSubscriptionPlans`.
  */
 export function toSubscriptionPlanName(config: {
   general: { siteName: string }
@@ -25,7 +25,7 @@ export function toIntervalPlanName(
 }
 
 /**
- * The plan's price as Stripe quotes it, e.g. `$9`. The currency comes from the Stripe price
+ * The plan's price as the provider quotes it, e.g. `$9`. The currency comes from the provider
  * rather than a constant here, so switching the plan to another one doesn't need a deploy.
  * Whole amounts drop the decimals — `$9` reads better on a pricing page than `$9.00`.
  */
@@ -48,25 +48,25 @@ export function formatSubscriptionPrice(plan: {
 type BillingPortalFlow = SubscriptionInterval | "manage"
 
 /**
- * Sends the browser off to Stripe's hosted portal, either to its home or straight to the
+ * Sends the browser off to the hosted portal, either to its home or straight to the
  * confirm screen for `interval`. Shared because both pricing and settings offer the switch.
  */
 export function useBillingPortalRedirect() {
   const [pendingFlow, setPendingFlow] = useState<BillingPortalFlow>()
   const [error, setError] = useState<string>()
 
-  async function openBillingPortal(interval?: SubscriptionInterval) {
+  async function openBillingPortal(interval?: SubscriptionInterval, recordId?: number) {
     setPendingFlow(interval ?? "manage")
     setError(undefined)
 
     try {
-      const result = await submitBillingPortalSession({ data: { interval } })
+      const result = await submitBillingPortalSession({ data: { interval, recordId } })
       if ("error" in result) {
         setError(result.error)
         setPendingFlow(undefined)
         return
       }
-      // A full page load rather than a router navigation: the destination is Stripe's. The
+      // A full page load rather than a router navigation: the destination is external. The
       // pending flag stays set so the button doesn't flash back to idle mid-redirect.
       window.location.href = result.url
     } catch (error) {

@@ -65,6 +65,16 @@ export function toIntegrationSettings(
 
     for (const [key, field] of toFieldEntries(integration)) {
       let value = typeof input[key] === "string" ? input[key].trim() : ""
+      if (integration === "billing") {
+        const provider = input.provider ?? saved.billing.provider ?? "stripe"
+        if (provider !== "stripe" && provider !== "paddle")
+          return { error: "Choose Stripe or Paddle." }
+        if (key === "provider") value = provider
+        else if ((provider === "paddle") !== key.startsWith("paddle")) {
+          settings.billing[key] = saved.billing[key] ?? ""
+          continue
+        }
+      }
       if (field.url) value = value.replace(/\/+$/, "")
       if (!value && field.secret) value = String(saved[integration][key] ?? "")
       settings[integration][key] = value
@@ -109,6 +119,14 @@ export function toIntegrationSettings(
     }
   }
 
+  const { paddleApiKey, paddleClientToken, provider } = settings.billing
+  if (
+    provider === "paddle" &&
+    paddleApiKey &&
+    paddleClientToken &&
+    String(paddleApiKey).startsWith("pdl_sdbx_") !== String(paddleClientToken).startsWith("test_")
+  )
+    return { error: "Use a Paddle API key and client-side token from the same environment." }
   return { settings: settings as unknown as IntegrationSettings }
 }
 

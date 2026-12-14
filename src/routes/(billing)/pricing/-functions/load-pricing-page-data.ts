@@ -21,11 +21,20 @@ export const loadPricingPageData = createServerFn({ method: "GET" })
       monthlyPlan: PricingPlan
       yearlyPlan: PricingPlan
       isSubscribed: boolean
+      canSwitch: boolean
       trialEligible: boolean
       currentInterval: SubscriptionInterval | null
     }> => {
       const account = await getCurrentAccount()
-      const [{ month, year }, subscription, previous, { pricing }] = await Promise.all([
+      const [
+        { month, year },
+        subscription,
+        previous,
+        {
+          pricing,
+          integrations: { billing },
+        },
+      ] = await Promise.all([
         readSubscriptionPlans(),
         account ? readActiveSubscriptionByAccountId(account.id) : Promise.resolve(null),
         account ? readLatestSubscriptionByAccountId(account.id) : Promise.resolve(null),
@@ -45,8 +54,15 @@ export const loadPricingPageData = createServerFn({ method: "GET" })
         monthlyPlan: month,
         yearlyPlan: year,
         isSubscribed: !!subscription,
-        trialEligible: pricing.trialEnabled && !previous,
-        currentInterval: await readIntervalForPriceId(subscription?.stripePriceId ?? null),
+        canSwitch:
+          subscription?.provider === "stripe" &&
+          billing.provider === "stripe" &&
+          !subscription.cancelAtPeriodEnd,
+        trialEligible: billing.provider === "stripe" && pricing.trialEnabled && !previous,
+        currentInterval:
+          subscription?.provider !== billing.provider
+            ? null
+            : await readIntervalForPriceId(subscription?.priceId ?? null),
       }
     },
   )

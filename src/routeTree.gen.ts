@@ -45,6 +45,7 @@ import { Route as AssetsCourseImagesSplatRouteImport } from './routes/assets.cou
 import { Route as AssetsReviewsSplatRouteImport } from './routes/assets.reviews.$'
 import { Route as CourseCourseSlugIndexRouteImport } from './routes/course/$courseSlug/index'
 import { Route as CourseCourseSlugManageRouteImport } from './routes/course/$courseSlug_.manage'
+import { Route as billingApiPaddleWebhookRouteImport } from './routes/(billing)/api/paddle/webhook'
 import { Route as billingApiStripeWebhookRouteImport } from './routes/(billing)/api/stripe/webhook'
 import { Route as manageManageActivityIndexRouteImport } from './routes/(manage)/manage/activity/index'
 import { Route as manageManageAiTutorIndexRouteImport } from './routes/(manage)/manage/ai-tutor/index'
@@ -257,6 +258,11 @@ const CourseCourseSlugManageRoute = CourseCourseSlugManageRouteImport.update({
   path: '/course/$courseSlug/manage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const billingApiPaddleWebhookRoute = billingApiPaddleWebhookRouteImport.update({
+  id: '/(billing)/api/paddle/webhook',
+  path: '/api/paddle/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const billingApiStripeWebhookRoute = billingApiStripeWebhookRouteImport.update({
   id: '/(billing)/api/stripe/webhook',
   path: '/api/stripe/webhook',
@@ -454,6 +460,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof billingSettingsIndexRoute
   '/manage/': typeof manageManageIndexRoute
   '/course/$courseSlug/': typeof CourseCourseSlugIndexRoute
+  '/api/paddle/webhook': typeof billingApiPaddleWebhookRoute
   '/api/stripe/webhook': typeof billingApiStripeWebhookRoute
   '/course/$courseSlug/assignment/$sectionSlug': typeof CourseCourseSlugAssignmentSectionSlugRouteWithChildren
   '/course/$courseSlug/lesson/$sectionSlug': typeof CourseCourseSlugLessonSectionSlugRouteWithChildren
@@ -514,6 +521,7 @@ export interface FileRoutesByTo {
   '/settings': typeof billingSettingsIndexRoute
   '/manage': typeof manageManageIndexRoute
   '/course/$courseSlug': typeof CourseCourseSlugIndexRoute
+  '/api/paddle/webhook': typeof billingApiPaddleWebhookRoute
   '/api/stripe/webhook': typeof billingApiStripeWebhookRoute
   '/course/$courseSlug/manage/details': typeof CourseCourseSlugManageDetailsRoute
   '/manage/activity': typeof manageManageActivityIndexRoute
@@ -578,6 +586,7 @@ export interface FileRoutesById {
   '/(billing)/settings/': typeof billingSettingsIndexRoute
   '/(manage)/manage/': typeof manageManageIndexRoute
   '/course/$courseSlug/': typeof CourseCourseSlugIndexRoute
+  '/(billing)/api/paddle/webhook': typeof billingApiPaddleWebhookRoute
   '/(billing)/api/stripe/webhook': typeof billingApiStripeWebhookRoute
   '/course/$courseSlug/assignment/$sectionSlug': typeof CourseCourseSlugAssignmentSectionSlugRouteWithChildren
   '/course/$courseSlug/lesson/$sectionSlug': typeof CourseCourseSlugLessonSectionSlugRouteWithChildren
@@ -645,6 +654,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/manage/'
     | '/course/$courseSlug/'
+    | '/api/paddle/webhook'
     | '/api/stripe/webhook'
     | '/course/$courseSlug/assignment/$sectionSlug'
     | '/course/$courseSlug/lesson/$sectionSlug'
@@ -705,6 +715,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/manage'
     | '/course/$courseSlug'
+    | '/api/paddle/webhook'
     | '/api/stripe/webhook'
     | '/course/$courseSlug/manage/details'
     | '/manage/activity'
@@ -768,6 +779,7 @@ export interface FileRouteTypes {
     | '/(billing)/settings/'
     | '/(manage)/manage/'
     | '/course/$courseSlug/'
+    | '/(billing)/api/paddle/webhook'
     | '/(billing)/api/stripe/webhook'
     | '/course/$courseSlug/assignment/$sectionSlug'
     | '/course/$courseSlug/lesson/$sectionSlug'
@@ -827,6 +839,7 @@ export interface RootRouteChildren {
   AssetsReviewsSplatRoute: typeof AssetsReviewsSplatRoute
   CourseCourseSlugManageRoute: typeof CourseCourseSlugManageRouteWithChildren
   billingSettingsIndexRoute: typeof billingSettingsIndexRoute
+  billingApiPaddleWebhookRoute: typeof billingApiPaddleWebhookRoute
   billingApiStripeWebhookRoute: typeof billingApiStripeWebhookRoute
   CourseCourseSlugImagesHashFilenameRoute: typeof CourseCourseSlugImagesHashFilenameRoute
 }
@@ -1083,6 +1096,13 @@ declare module '@tanstack/react-router' {
       path: '/course/$courseSlug/manage'
       fullPath: '/course/$courseSlug/manage'
       preLoaderRoute: typeof CourseCourseSlugManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(billing)/api/paddle/webhook': {
+      id: '/(billing)/api/paddle/webhook'
+      path: '/api/paddle/webhook'
+      fullPath: '/api/paddle/webhook'
+      preLoaderRoute: typeof billingApiPaddleWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(billing)/api/stripe/webhook': {
@@ -1459,6 +1479,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssetsReviewsSplatRoute: AssetsReviewsSplatRoute,
   CourseCourseSlugManageRoute: CourseCourseSlugManageRouteWithChildren,
   billingSettingsIndexRoute: billingSettingsIndexRoute,
+  billingApiPaddleWebhookRoute: billingApiPaddleWebhookRoute,
   billingApiStripeWebhookRoute: billingApiStripeWebhookRoute,
   CourseCourseSlugImagesHashFilenameRoute:
     CourseCourseSlugImagesHashFilenameRoute,

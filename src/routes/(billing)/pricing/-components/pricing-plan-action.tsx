@@ -14,6 +14,7 @@ import { toIntervalPlanName, useBillingPortalRedirect } from "../../-lib/utils"
 export function PricingPlanAction({
   account,
   interval,
+  canSwitch,
   currentInterval,
   isSubscribed,
   trialEligible,
@@ -23,6 +24,7 @@ export function PricingPlanAction({
   account: { id: number } | null
   interval: SubscriptionInterval
   /** Null for a subscriber on a price we no longer sell — they get the switch, not the badge. */
+  canSwitch: boolean
   currentInterval: SubscriptionInterval | null
   isSubscribed: boolean
   trialEligible: boolean
@@ -33,7 +35,7 @@ export function PricingPlanAction({
   const { pricing } = useSiteConfig()
   const { openBillingPortal, pendingFlow, error: portalError } = useBillingPortalRedirect()
 
-  if (currentInterval === interval) {
+  if (currentInterval === interval || (isSubscribed && !canSwitch)) {
     return (
       <Button
         className="h-11 w-full"

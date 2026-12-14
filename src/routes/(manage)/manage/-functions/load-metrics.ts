@@ -21,7 +21,7 @@ export const loadMetrics = createServerFn({ method: "GET" })
   .middleware([adminMiddleware])
   .handler(async (): Promise<Metrics> => {
     // Read even while billing is off, so past subscriptions still count by their plan.
-    const { annualPriceId } = (await getSiteConfig()).integrations.billing
+    const { annualPriceId, paddleAnnualPriceId } = (await getSiteConfig()).integrations.billing
     const starts = toMetricsPeriodStarts(new Date())
 
     const [activeUsers, signUps, enrollments, submissions, subscriptions] = await Promise.all([
@@ -37,6 +37,6 @@ export const loadMetrics = createServerFn({ method: "GET" })
       signUps,
       enrollments,
       submissions,
-      ...toSubscriptionCounts(subscriptions, starts, annualPriceId),
+      ...toSubscriptionCounts(subscriptions, starts, [annualPriceId, paddleAnnualPriceId]),
     }
   })
