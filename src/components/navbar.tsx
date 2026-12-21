@@ -21,9 +21,8 @@ export function Navbar({ account }: { account: Account | null }) {
   const siteName = general.siteName
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/80 px-2 py-1 backdrop-blur">
-      {/* Height, padding and spacing deliberately mirror CourseNavbar/ManageNavbar so
-          navigating between the home page and a course doesn't shift the bar. */}
+    <header className="sticky top-0 z-40 border-b bg-background/80 px-4 py-1 backdrop-blur">
+      {/* Match the height of CourseNavbar and ManageNavbar to avoid vertical shifts. */}
       <div className="flex items-center justify-between">
         <Link aria-label={`${siteName} home`} className="flex items-center gap-2" to="/">
           <span className="sr-only">{siteName}</span>
