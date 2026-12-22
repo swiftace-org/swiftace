@@ -1,5 +1,6 @@
 import type { AssignmentStatus } from "@/types/assignment"
 import type { SortOrder } from "@/types/common"
+import type { BillingProvider } from "@/types/subscription"
 
 /**
  * Columns the users table can sort on — each one indexed on `accounts`, except `name`, which
@@ -67,7 +68,8 @@ export type ManagedUserListRow = ManagedUserRow & {
 
 /** The account's live subscriptions, folded into what the users table flags. */
 export type ManagedUserSubscription = {
-  stripeSubscriptionId: string
+  provider: BillingProvider
+  subscriptionId: string
   trialing: boolean
   canceling: boolean
   /** Only `past_due` or `unpaid` subscriptions are left, so the account has no access. */
@@ -125,8 +127,9 @@ export type ManagedUserPayment = {
   currency: string | null
   status: string | null
   createdAt: Date
-  /** The Stripe object worth looking up: payment intent or subscription. */
-  stripeId: string
+  /** The provider object worth looking up: payment intent or subscription. */
+  provider: BillingProvider
+  paymentId: string
   /** Subscriptions only. */
   currentPeriodEnd: Date | null
   cancelAtPeriodEnd: boolean

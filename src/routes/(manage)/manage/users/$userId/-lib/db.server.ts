@@ -195,7 +195,8 @@ export async function readUserCoursePayments(accountId: number) {
 export async function readUserSubscriptions(accountId: number) {
   return db
     .select({
-      stripeSubscriptionId: accountSubscriptions.stripeSubscriptionId,
+      provider: accountSubscriptions.provider,
+      subscriptionId: accountSubscriptions.subscriptionId,
       status: accountSubscriptions.status,
       createdAt: accountSubscriptions.createdAt,
       currentPeriodEnd: accountSubscriptions.currentPeriodEnd,

@@ -20,6 +20,7 @@ import {
   quizQuestionAttempts,
 } from "@/lib/schema.server"
 import type { SortOrder } from "@/types/common"
+import type { BillingProvider } from "@/types/subscription"
 import type {
   ManagedUserRow,
   ManageUsersFilter,
@@ -92,8 +93,9 @@ export async function readEnrollmentsForAccounts(
 export async function readCurrentSubscriptions(accountIds: number[]): Promise<
   {
     accountId: number
-    stripeSubscriptionId: string
-    stripePriceId: string | null
+    provider: BillingProvider
+    subscriptionId: string
+    priceId: string | null
     status: string
     cancelAtPeriodEnd: boolean
   }[]
@@ -103,8 +105,9 @@ export async function readCurrentSubscriptions(accountIds: number[]): Promise<
   return db
     .select({
       accountId: accountSubscriptions.accountId,
-      stripeSubscriptionId: accountSubscriptions.stripeSubscriptionId,
-      stripePriceId: accountSubscriptions.stripePriceId,
+      provider: accountSubscriptions.provider,
+      subscriptionId: accountSubscriptions.subscriptionId,
+      priceId: accountSubscriptions.priceId,
       status: accountSubscriptions.status,
       cancelAtPeriodEnd: accountSubscriptions.cancelAtPeriodEnd,
     })

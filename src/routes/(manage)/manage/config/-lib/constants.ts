@@ -146,13 +146,27 @@ export const INTEGRATION_DETAILS: { [I in Integration]: IntegrationDetail<I> } =
   },
   billing: {
     title: "Billing",
-    describe: (origin) =>
-      `Sells the Pro subscription through Stripe: pricing, checkout, upgrade buttons and the billing portal. Stripe's webhook goes to ${origin}/api/stripe/webhook. While off, paid courses stay locked and admins add participants by hand.`,
+    describe: () =>
+      "Choose a provider for new subscriptions. Existing subscribers keep managing their plan with the original provider. Keep both webhooks active after switching.",
     fields: {
+      provider: { label: "Checkout provider" },
       stripeSecretKey: { label: "Stripe secret key", secret: true, prefixes: ["sk_", "rk_"] },
       stripeWebhookSecret: { label: "Webhook signing secret", secret: true, prefixes: ["whsec_"] },
       monthlyPriceId: { label: "Monthly price ID", prefixes: ["price_"] },
       annualPriceId: { label: "Annual price ID", prefixes: ["price_"] },
+      paddleApiKey: {
+        label: "Paddle API key",
+        secret: true,
+        prefixes: ["pdl_sdbx_apikey_", "pdl_live_apikey_"],
+      },
+      paddleClientToken: { label: "Client-side token", secret: true, prefixes: ["test_", "live_"] },
+      paddleWebhookSecret: {
+        label: "Webhook signing secret",
+        secret: true,
+        prefixes: ["pdl_ntfset_"],
+      },
+      paddleMonthlyPriceId: { label: "Monthly price ID", prefixes: ["pri_"] },
+      paddleAnnualPriceId: { label: "Annual price ID", prefixes: ["pri_"] },
     },
   },
   posthog: {

@@ -138,7 +138,7 @@ export async function readSubscriptionsForMetrics(): Promise<SubscriptionForMetr
       createdAt: accountSubscriptions.createdAt,
       updatedAt: accountSubscriptions.updatedAt,
       status: accountSubscriptions.status,
-      stripePriceId: accountSubscriptions.stripePriceId,
+      priceId: accountSubscriptions.priceId,
       currentPeriodEnd: accountSubscriptions.currentPeriodEnd,
       cancelAtPeriodEnd: accountSubscriptions.cancelAtPeriodEnd,
     })

@@ -27,9 +27,9 @@ export function SubscriptionPlanBadge({
   const badge = (
     <Badge
       render={
-        subscription ? (
+        subscription?.provider === "stripe" ? (
           <a
-            href={`${STRIPE_DASHBOARD_URL}/subscriptions/${subscription.stripeSubscriptionId}`}
+            href={`${STRIPE_DASHBOARD_URL}/subscriptions/${subscription.subscriptionId}`}
             target="_blank"
             rel="noreferrer"
             aria-label={`${SUBSCRIPTION_PLAN_LABELS[plan]}, open in Stripe`}

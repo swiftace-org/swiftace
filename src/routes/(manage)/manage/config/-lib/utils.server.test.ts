@@ -19,6 +19,7 @@ const stored: IntegrationSettings = {
   googleLogin: { enabled: true, clientId: "google-id", clientSecret: "google-secret" },
   githubLogin: { enabled: false, clientId: "", clientSecret: "" },
   billing: {
+    ...DEFAULT_INTEGRATION_SETTINGS.billing,
     enabled: true,
     stripeSecretKey: "sk_live_123",
     stripeWebhookSecret: "whsec_123",
@@ -216,5 +217,50 @@ describe("update files", () => {
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
+  })
+})
+describe("billing provider selection", () => {
+  const paddle = {
+    provider: "paddle" as const,
+    paddleApiKey: "pdl_sdbx_apikey_example",
+    paddleWebhookSecret: "pdl_ntfset_example",
+    paddleClientToken: "test_example",
+    paddleMonthlyPriceId: "pri_month",
+    paddleAnnualPriceId: "pri_year",
+  }
+  it("enables Paddle without Stripe and rejects mismatched environments", () => {
+    const billing = { ...DEFAULT_INTEGRATION_SETTINGS.billing, ...paddle, enabled: true }
+    expect(toIntegrationSettings({ billing }, DEFAULT_INTEGRATION_SETTINGS)).toHaveProperty(
+      "settings.billing",
+      billing,
+    )
+    expect(
+      toIntegrationSettings({ billing: { ...billing, paddleClientToken: "live_example" } }, stored),
+    ).toHaveProperty("error")
+    expect(
+      toIntegrationSettings({ billing: { ...billing, paddleWebhookSecret: "" } }, stored),
+    ).toHaveProperty("error")
+  })
+  it("retains both sets of credentials and ignores writes to inactive fields", () => {
+    const first = toIntegrationSettings(
+      { billing: { ...stored.billing, ...paddle, stripeSecretKey: "sk_wrong", annualPriceId: "" } },
+      stored,
+    )
+    if ("error" in first) throw new Error(first.error)
+    expect(first.settings.billing).toEqual({ ...stored.billing, ...paddle })
+    const { integrations, savedSecrets } = toAdminIntegrationSettings(first.settings)
+    for (const field of ["paddleApiKey", "paddleClientToken", "paddleWebhookSecret"] as const) {
+      expect(integrations.billing[field]).toBe("")
+      expect(savedSecrets).toContain("billing." + field)
+    }
+    const second = toIntegrationSettings(
+      { billing: { ...integrations.billing, provider: "stripe", paddleMonthlyPriceId: "" } },
+      first.settings,
+    )
+    expect(second).toHaveProperty("settings.billing", {
+      ...stored.billing,
+      ...paddle,
+      provider: "stripe",
+    })
   })
 })

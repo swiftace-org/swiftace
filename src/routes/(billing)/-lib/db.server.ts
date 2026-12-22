@@ -1,15 +1,20 @@
-import { and, desc, eq, isNull, ne, notExists, or, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm"
 
-import { ENROLLMENT_GRANTED_BY_SUBSCRIPTION, ENROLLMENT_REVOKED_BY_LAPSE } from "@/lib/config"
+import {
+  ACTIVE_SUBSCRIPTION_STATUSES,
+  ENROLLMENT_GRANTED_BY_SUBSCRIPTION,
+  ENROLLMENT_REVOKED_BY_LAPSE,
+} from "@/lib/config"
 import { subscriptionColumns } from "@/lib/db.server"
 import {
   type Queryable,
   accountSubscriptions,
+  paddleCheckouts,
   courseCertificates,
   courseEnrollments,
   db,
 } from "@/lib/schema.server"
-import type { AccountSubscription } from "@/types/subscription"
+import type { AccountSubscription, BillingProvider } from "@/types/subscription"
 
 import { COURSE_CERTIFICATION_STATUS_REVOKED } from "../../course/$courseSlug_.manage/participants/-lib/constants"
 
@@ -20,11 +25,17 @@ import { COURSE_CERTIFICATION_STATUS_REVOKED } from "../../course/$courseSlug_.m
  */
 export async function readLatestSubscriptionByAccountId(
   accountId: number,
+  provider?: BillingProvider,
 ): Promise<AccountSubscription | null> {
   const [subscription] = await db
     .select(subscriptionColumns)
     .from(accountSubscriptions)
-    .where(eq(accountSubscriptions.accountId, accountId))
+    .where(
+      and(
+        eq(accountSubscriptions.accountId, accountId),
+        provider ? eq(accountSubscriptions.provider, provider) : undefined,
+      ),
+    )
     .orderBy(desc(accountSubscriptions.createdAt))
     .limit(1)
 
@@ -32,12 +43,12 @@ export async function readLatestSubscriptionByAccountId(
 }
 
 /**
- * Makes work on one Stripe subscription wait for any other transaction already at it, until this
+ * Makes work on one subscription wait for any other transaction already at it, until this
  * transaction ends. A transaction-level advisory lock, so it can't outlive the transaction.
  */
-export async function lockStripeSubscription(subscriptionId: string, tx: Queryable): Promise<void> {
+export async function lockSubscription(subscriptionId: string, tx: Queryable): Promise<void> {
   await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`stripe-subscription:${subscriptionId}`}, 0))`,
+    sql`select pg_advisory_xact_lock(hashtextextended(${`subscription:${subscriptionId}`}, 0))`,
   )
 }
 
@@ -47,13 +58,18 @@ export async function lockStripeSubscription(subscriptionId: string, tx: Queryab
  * so which comes back doesn't matter; only its `accountId` is read.
  */
 export async function readSubscriptionByStripeCustomerId(
-  stripeCustomerId: string,
+  customerId: string,
   tx: Queryable = db,
 ): Promise<AccountSubscription | null> {
   const [subscription] = await tx
     .select(subscriptionColumns)
     .from(accountSubscriptions)
-    .where(eq(accountSubscriptions.stripeCustomerId, stripeCustomerId))
+    .where(
+      and(
+        eq(accountSubscriptions.provider, "stripe"),
+        eq(accountSubscriptions.customerId, customerId),
+      ),
+    )
     .orderBy(desc(accountSubscriptions.createdAt))
     .limit(1)
 
@@ -61,8 +77,8 @@ export async function readSubscriptionByStripeCustomerId(
 }
 
 /**
- * Upserts a Stripe subscription, keyed on Stripe's own id — the webhook and the browser back
- * from Checkout race here by design, so `accountId` and `stripeCustomerId` are left out of the
+ * Upserts a subscription, keyed on provider and external id — the webhook and the browser back
+ * from Checkout race here by design, so `accountId` and `customerId` are left out of the
  * update and whoever wrote first stays the owner. The returned owner is therefore not always
  * the one passed in, and callers must apply enrollment changes to *that* id. `created` is true
  * for exactly one of those racing calls, which is what keeps one-off emails from going twice.
@@ -70,9 +86,10 @@ export async function readSubscriptionByStripeCustomerId(
 export async function createOrUpdateAccountSubscription(
   values: {
     accountId: number
-    stripeCustomerId: string
-    stripeSubscriptionId: string
-    stripePriceId: string | null
+    provider: BillingProvider
+    customerId: string
+    subscriptionId: string
+    priceId: string | null
     status: string
     currentPeriodEnd: Date | null
     cancelAtPeriodEnd: boolean
@@ -83,10 +100,10 @@ export async function createOrUpdateAccountSubscription(
     .insert(accountSubscriptions)
     .values(values)
     .onConflictDoUpdate({
-      target: accountSubscriptions.stripeSubscriptionId,
+      target: [accountSubscriptions.provider, accountSubscriptions.subscriptionId],
       set: {
         status: values.status,
-        stripePriceId: values.stripePriceId,
+        priceId: values.priceId,
         currentPeriodEnd: values.currentPeriodEnd,
         cancelAtPeriodEnd: values.cancelAtPeriodEnd,
         updatedAt: new Date(),
@@ -165,4 +182,47 @@ export async function softDeleteLapsedCourseEnrollments(
     .returning({ courseId: courseEnrollments.courseId })
 
   return revoked.length
+}
+
+export async function createPaddleCheckout(values: typeof paddleCheckouts.$inferInsert) {
+  await db.insert(paddleCheckouts).values(values)
+}
+
+export async function readPaddleCheckout(transactionId: string) {
+  const [checkout] = await db
+    .select()
+    .from(paddleCheckouts)
+    .where(eq(paddleCheckouts.transactionId, transactionId))
+  return checkout
+}
+
+export async function readPaddleSubscription(subscriptionId: string, tx: Queryable) {
+  const [subscription] = await tx
+    .select(subscriptionColumns)
+    .from(accountSubscriptions)
+    .where(
+      and(
+        eq(accountSubscriptions.provider, "paddle"),
+        eq(accountSubscriptions.subscriptionId, subscriptionId),
+      ),
+    )
+  return subscription
+}
+
+export async function readManageableSubscriptions(accountId: number) {
+  return db
+    .select(subscriptionColumns)
+    .from(accountSubscriptions)
+    .where(
+      and(
+        eq(accountSubscriptions.accountId, accountId),
+        inArray(accountSubscriptions.status, [
+          ...ACTIVE_SUBSCRIPTION_STATUSES,
+          "past_due",
+          "paused",
+          "unpaid",
+        ]),
+      ),
+    )
+    .orderBy(desc(accountSubscriptions.createdAt))
 }

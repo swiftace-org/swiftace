@@ -20,7 +20,7 @@ export type SubscriptionForMetrics = {
   createdAt: Date
   updatedAt: Date
   status: string
-  stripePriceId: string | null
+  priceId: string | null
   currentPeriodEnd: Date | null
   cancelAtPeriodEnd: boolean
 }

@@ -58,7 +58,7 @@ export const loadManageUsers = createServerFn({ method: "GET" })
           enrollments: enrollmentsByAccount.get(user.id) ?? [],
           lastActiveAt: lastActive.get(user.id) ?? user.createdAt,
           plan: toSubscriptionPlan(
-            shown.map((subscription) => subscription.stripePriceId),
+            shown.map((subscription) => subscription.priceId),
             billing,
           ),
           subscription: toSubscriptionSummary(shown, !live.length),

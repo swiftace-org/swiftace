@@ -91,9 +91,10 @@ export async function readAccountByEmailCaseInsensitive(
 export const subscriptionColumns = {
   id: accountSubscriptions.id,
   accountId: accountSubscriptions.accountId,
-  stripeCustomerId: accountSubscriptions.stripeCustomerId,
-  stripeSubscriptionId: accountSubscriptions.stripeSubscriptionId,
-  stripePriceId: accountSubscriptions.stripePriceId,
+  provider: accountSubscriptions.provider,
+  customerId: accountSubscriptions.customerId,
+  subscriptionId: accountSubscriptions.subscriptionId,
+  priceId: accountSubscriptions.priceId,
   status: accountSubscriptions.status,
   currentPeriodEnd: accountSubscriptions.currentPeriodEnd,
   cancelAtPeriodEnd: accountSubscriptions.cancelAtPeriodEnd,

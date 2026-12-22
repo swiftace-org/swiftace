@@ -2,21 +2,22 @@ import { createServerFn } from "@tanstack/react-start"
 
 import { readActiveSubscriptionByAccountId } from "@/lib/db.server"
 import { authMiddleware } from "@/lib/utils"
-import type { SubscriptionInterval } from "@/types/subscription"
+import { getSiteConfig } from "@/lib/utils.server"
+import type { BillingProvider, SubscriptionInterval } from "@/types/subscription"
 
+import { readManageableSubscriptions } from "../../-lib/db.server"
 import { readIntervalForPriceId, readSubscriptionPlans } from "../../-lib/utils.server"
 
-/**
- * The subscription summary shown in settings — what they pay, when it renews, and which plan
- * they could switch to. Only the facts the card renders, rather than the whole row: Stripe ids
- * have no business reaching the browser.
- */
+/** Only return local row ids to select between overlapping subscriptions. */
 export const loadSubscriptionSettings = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(
     async ({
       context,
     }): Promise<{
+      provider: BillingProvider | null
+      otherSubscriptions: { id: number; provider: BillingProvider; status: string }[]
+      canSwitch: boolean
       isSubscribed: boolean
       isTrialing: boolean
       interval: SubscriptionInterval | null
@@ -25,12 +26,21 @@ export const loadSubscriptionSettings = createServerFn({ method: "GET" })
       currentPeriodEnd: Date | null
       cancelAtPeriodEnd: boolean
     }> => {
-      const subscription = await readActiveSubscriptionByAccountId(context.account.id)
-      const interval = await readIntervalForPriceId(subscription?.stripePriceId ?? null)
-      // Cached per price id after the first read, so this costs the settings page nothing.
-      const plan = interval ? (await readSubscriptionPlans())[interval] : null
+      const [subscription, subscriptions] = await Promise.all([
+        readActiveSubscriptionByAccountId(context.account.id),
+        readManageableSubscriptions(context.account.id),
+      ])
+      const interval = await readIntervalForPriceId(subscription?.priceId ?? null)
+      const plan = interval ? (await readSubscriptionPlans(subscription?.provider))[interval] : null
 
       return {
+        provider: subscription?.provider ?? null,
+        otherSubscriptions: subscriptions
+          .filter((row) => row.id !== subscription?.id)
+          .map(({ id, provider, status }) => ({ id, provider, status })),
+        canSwitch:
+          subscription?.provider === "stripe" &&
+          (await getSiteConfig()).integrations.billing.provider === "stripe",
         isSubscribed: !!subscription,
         isTrialing: subscription?.status === "trialing",
         interval,

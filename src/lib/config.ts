@@ -10,7 +10,7 @@ export const DEFAULT_COURSE_COVER_PATH = "/defaults/course-cover.svg"
 /** Pages crawlers may follow links from but shouldn't list: gated, personal or admin-only. */
 export const ROBOTS_NOINDEX_META = { name: "robots", content: "noindex, follow" }
 
-/** The Stripe subscription statuses that grant access. */
+/** The subscription statuses that grant access. */
 export const ACTIVE_SUBSCRIPTION_STATUSES = ["active", "trialing"]
 
 /**
@@ -112,6 +112,12 @@ export const DEFAULT_INTEGRATION_SETTINGS: IntegrationSettings = {
   githubLogin: { enabled: false, clientId: "", clientSecret: "" },
   billing: {
     enabled: false,
+    provider: "stripe",
+    paddleApiKey: "",
+    paddleClientToken: "",
+    paddleWebhookSecret: "",
+    paddleMonthlyPriceId: "",
+    paddleAnnualPriceId: "",
     stripeSecretKey: "",
     stripeWebhookSecret: "",
     monthlyPriceId: "",
